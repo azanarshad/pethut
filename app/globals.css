@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #F6921E;
+  --color-secondary: #E5E5E5;
+  --color-third:  #828282;
+  --color-fourth:  #5A6070;
+  --color-fifth:  #FDF3E3;
+  --color-sixth:  #5A6070;
+
+
+;
+}
+
+@utility scrollbar-hide {
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  scrollbar-width: none;
+}
+
+
