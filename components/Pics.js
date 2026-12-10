@@ -8,14 +8,14 @@ import Truck from "../assets/Truck.png";
 import CatH from "../assets/CatH.png";
 import Dfood from "../assets/Dfood.png";
 import Training from "../assets/Training.png";
-import PuppyCare from "../assets/PuppyCare.png";
+import manwithdog from '../assets/ManwithDog.png'
 import ArticleCard from "./ArticleCard";
 import FeatureBadgeCard from "./FeatureBadgeCard";
 
 const JOURNAL_CARDS = [
   {
     id: "puppy-care",
-    image: PuppyCare,
+    image: manwithdog,
     badge: "Puppy care",
     title: "How to teach a dog to stay: A step by step guide",
     description:
