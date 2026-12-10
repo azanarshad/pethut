@@ -9,6 +9,7 @@ import Vector from "../assets/Vector.png";
 import leftarrow from "../assets/leftarrow.png";
 import rightarrow from "../assets/rightarrow.png";
 
+
 const toSrc = (img) => (typeof img === "string" ? img : img?.src ?? "");
 const num = (v) => parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")) || 0;
 const fmt = (n) => `£${n.toFixed(2)}`;
@@ -201,6 +202,7 @@ export default function AddedToCartDrawer({
     useState(initialDealsMode);
 
   const [showAllDeals, setShowAllDeals] = useState(false);
+  
 
   const [featuredItem, setFeaturedItem] = useState(() => ({
     id: product?.id ?? "initial-item",

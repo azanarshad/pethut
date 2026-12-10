@@ -1,119 +1,65 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import png2 from "../assets/png 2.jpg";
 import Group15 from "../assets/Group 15.png";
 import Group2085667987 from "../assets/Group 2085667987.png";
 import Vector2 from "../assets/Vector (2).png";
 import Vector3 from "../assets/Vector (3).png";
-import Dropdown from "../assets/Dropdown.png";
 
 import TransparentButton from "./TransparentButton";
+import NavbarCartDrawer from "./NavbarCartDrawer";
+
+const CART_STORAGE_KEY = "pethut-cart";
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeDropdown, setActiveDropdown] = useState(null);
   const [search, setSearch] = useState("");
   const [showSearchResults, setShowSearchResults] = useState(false);
 
-  // Dropdown Items
-  const dropdownItems = {
-    Favourite: [
-      { name: "New", link: "/new" },
-      { name: "BestSeller", link: "/bestseller" },
-    ],
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartItems, setCartItems] = useState([]);
 
-    Cart: [
-      { name: "Product Details", link: "/product-detail" },
-      { name: "Gift Cards", link: "/gift-card" },
-    ],
-  };
+  useEffect(() => {
+    try {
+      const savedCart = localStorage.getItem(CART_STORAGE_KEY);
 
-  // Search Result
+      if (savedCart) {
+        setCartItems(JSON.parse(savedCart));
+      }
+    } catch (error) {
+      console.error("Unable to load cart:", error);
+    }
+
+    const handleCartUpdate = (event) => {
+      setCartItems(event.detail || []);
+    };
+
+    window.addEventListener("pethut-cart-updated", handleCartUpdate);
+
+    return () => {
+      window.removeEventListener("pethut-cart-updated", handleCartUpdate);
+    };
+  }, []);
+
   const handleSearch = (e) => {
     e.preventDefault();
 
     if (!search.trim()) return;
 
-    // Future Product Details navigation:
-    // router.push(`/product-details?search=${encodeURIComponent(search.trim())}`);
-
-    // Abhi existing homepage par hi rakha hai.
     setShowSearchResults(false);
   };
 
-  // Dropdown Toggle
-  const toggleDropdown = (name) => {
-    setActiveDropdown(activeDropdown === name ? null : name);
+  const openCart = () => {
+    setMenuOpen(false);
+    setCartOpen(true);
   };
-
-  // Dropdown Component
-  const renderDropdown = (name) => (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => toggleDropdown(name)}
-        className="flex items-center gap-2 cursor-pointer"
-      >
-        {name === "Favourite" ? (
-          <>
-            <img
-              src={Vector2.src}
-              alt=""
-              className="w-5 h-5 object-contain"
-            />
-            <span className="text-sm font-medium text-gray-700">
-              Favourite
-            </span>
-          </>
-        ) : (
-          <>
-            <img
-              src={Vector3.src}
-              alt=""
-              className="w-5 h-5 object-contain"
-            />
-            <span className="text-sm font-medium text-gray-700">
-              Cart
-            </span>
-          </>
-        )}
-
-        <img
-          src={Dropdown.src}
-          alt=""
-          className={`w-3 h-3 object-contain transition-transform ${
-            activeDropdown === name ? "rotate-180" : ""
-          }`}
-        />
-      </button>
-
-      {activeDropdown === name && (
-        <div className="absolute left-0 top-full mt-3 z-50 w-52 rounded-xl bg-white shadow-lg border border-gray-100 py-2">
-          {dropdownItems[name].map((item) => (
-            <Link
-              key={item.name}
-              href={item.link}
-              onClick={() => {
-                setActiveDropdown(null);
-                setMenuOpen(false);
-              }}
-              className="block w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-secondary transition"
-            >
-              {item.name}
-            </Link>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 
   return (
     <main>
       <nav className="sticky top-0 z-50 w-full bg-white shadow-md px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24 py-4">
-
         <div className="max-w-7xl mx-auto flex flex-wrap lg:flex-nowrap items-center justify-between gap-4">
 
           {/* Logo */}
@@ -131,7 +77,6 @@ export default function Navbar() {
 
           {/* Search Bar */}
           <div className="relative order-3 lg:order-none w-full lg:flex-1 lg:max-w-xs lg:mx-3">
-
             <form
               onSubmit={handleSearch}
               className="bg-secondary rounded-full px-3 py-1.5 flex items-center gap-2"
@@ -160,20 +105,15 @@ export default function Navbar() {
             {/* Search Result */}
             {search.trim() !== "" && showSearchResults && (
               <div className="absolute top-full left-0 mt-2 z-[60] w-full rounded-xl bg-white shadow-lg border border-gray-100 overflow-hidden">
-
                 <Link
                   href="/"
                   onClick={() => {
-                    // Future Product Details navigation:
-                    // router.push(`/product-details?search=${encodeURIComponent(search.trim())}`);
-
                     setShowSearchResults(false);
                   }}
                   className="block px-4 py-3 text-sm text-gray-700 hover:bg-secondary transition"
                 >
                   Search for "{search}"
                 </Link>
-
               </div>
             )}
           </div>
@@ -196,12 +136,42 @@ export default function Navbar() {
               </span>
             </Link>
 
-            {/* Favourite Dropdown */}
-            {renderDropdown("Favourite")}
+            {/* Favourite */}
+            <Link
+              href="/favourite"
+              className="flex items-center gap-2 cursor-pointer"
+            >
+              <img
+                src={Vector2.src}
+                alt=""
+                className="w-5 h-5 object-contain"
+              />
+              <span className="text-sm font-medium text-gray-700">
+                Favourite
+              </span>
+            </Link>
 
-            {/* Cart Dropdown */}
-            {renderDropdown("Cart")}
+            {/* Cart */}
+            <button
+              type="button"
+              onClick={openCart}
+              className="flex items-center gap-2 cursor-pointer"
+            >
+              <img
+                src={Vector3.src}
+                alt=""
+                className="w-5 h-5 object-contain"
+              />
+              <span className="text-sm font-medium text-gray-700">
+                Cart
+              </span>
 
+              {cartItems.length > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+                  {cartItems.reduce((total, item) => total + (item.qty || 1), 0)}
+                </span>
+              )}
+            </button>
           </div>
 
           {/* Sign Up Button */}
@@ -212,16 +182,12 @@ export default function Navbar() {
           {/* Mobile Menu Icon */}
           <button
             type="button"
-            onClick={() => {
-              setMenuOpen(!menuOpen);
-              setActiveDropdown(null);
-            }}
+            onClick={() => setMenuOpen(!menuOpen)}
             className="lg:hidden text-3xl text-gray-800"
             aria-label="Toggle menu"
           >
             {menuOpen ? "✕" : "☰"}
           </button>
-
         </div>
 
         {/* Mobile Menu */}
@@ -242,11 +208,39 @@ export default function Navbar() {
               <span>Hutpass</span>
             </Link>
 
-            {/* Favourite Dropdown */}
-            {renderDropdown("Favourite")}
+            {/* Favourite */}
+            <Link
+              href="/favourite"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2 cursor-pointer"
+            >
+              <img
+                src={Vector2.src}
+                alt=""
+                className="w-5 h-5 object-contain"
+              />
+              <span>Favourite</span>
+            </Link>
 
-            {/* Cart Dropdown */}
-            {renderDropdown("Cart")}
+            {/* Cart */}
+            <button
+              type="button"
+              onClick={openCart}
+              className="flex items-center gap-2 cursor-pointer text-left"
+            >
+              <img
+                src={Vector3.src}
+                alt=""
+                className="w-5 h-5 object-contain"
+              />
+              <span>Cart</span>
+
+              {cartItems.length > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+                  {cartItems.reduce((total, item) => total + (item.qty || 1), 0)}
+                </span>
+              )}
+            </button>
 
             {/* Mobile Sign Up */}
             <Link
@@ -256,11 +250,18 @@ export default function Navbar() {
             >
               <TransparentButton text="Sign Up" />
             </Link>
-
           </div>
         )}
-
       </nav>
+
+      {/* Navbar Cart Drawer */}
+      {cartOpen && (
+        <NavbarCartDrawer
+          items={cartItems}
+          onClose={() => setCartOpen(false)}
+          onCartChange={setCartItems}
+        />
+      )}
     </main>
   );
 }
