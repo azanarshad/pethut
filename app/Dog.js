@@ -1,9 +1,11 @@
 import React from 'react'
 
-export default function BestSeller() {
+function Dog() {
   return (
     <div>
-        <p>BestSeller</p>
+      
     </div>
   )
 }
+
+export default Dog

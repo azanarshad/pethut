@@ -1,10 +1,9 @@
 import React from 'react'
 
-export default function New() {
+export default function Smallpet() {
   return (
     <div>
-       <p>New</p>
-       <p></p>
+      
     </div>
   )
 }

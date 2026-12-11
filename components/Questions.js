@@ -1,123 +1,158 @@
 
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Heading from "./Heading";
 import BoldButton from "./BoldButton";
 import questionsImage from "../assets/Questions.png";
+import Line from "./Line";
 
-const initialQuestions = [
-  {
-    id: 1,
-    name: "Sarah M.",
-    date: "2026-12-01",
-    photo: "",
-    question: "Is this product suitable for everyday use?",
-    answer:
-      "Yes, this product is suitable for regular use. Please follow the recommended feeding or usage instructions.",
-  },
-  {
-    id: 2,
-    name: "James T.",
-    date: "2026-11-28",
-    photo: "",
-    question: "What is the recommended age for this product?",
-    answer: "",
-  },
-  {
-    id: 3,
-    name: "Emma B.",
-    date: "2026-11-25",
-    photo: "",
-    question: "Does this product contain any artificial preservatives?",
-    answer:
-      "Please check the ingredients and nutrition information on the product details for the complete ingredient list.",
-  },
-  {
-    id: 4,
-    name: "Sarah M.",
-    date: "2026-11-22",
-    photo: "",
-    question: "Is this suitable for small breed dogs?",
-    answer:
-      "Please check the product guide for the recommended pet size and feeding instructions.",
-  },
-  {
-    id: 5,
-    name: "James T.",
-    date: "2026-11-19",
-    photo: "",
-    question: "What is the shelf life of this product?",
-    answer: "",
-  },
-  {
-    id: 6,
-    name: "James T.",
-    date: "2026-11-15",
-    photo: "",
-    question: "Can this product be used every day?",
-    answer: "",
-  },
-  {
-    id: 7,
-    name: "James T.",
-    date: "2026-11-15",
-    photo: "",
-    question: "Can this product be used every day?",
-    answer: "",
-  },
+// Dummy customer names
+const customerNames = [
+  "Olivia Smith",
+  "Harry Wilson",
+  "Emily Johnson",
+  "Jack Brown",
+  "Sophie Taylor",
+  "Charlie Davis",
+  "Amelia Thomas",
+  "George White",
+  "Isla Martin",
+  "Noah Anderson",
+  "Mia Thompson",
+  "Leo Walker",
+  "Grace Harris",
+  "Oscar Lewis",
+  "Ella Robinson",
+  "Thomas Clark",
+  "Ava Lewis",
+  "Lucas Hall",
+  "Freya Young",
+  "James King",
 ];
 
-export default function Questions() {
-  const [questionList, setQuestionList] = useState(initialQuestions);
+// Different topics
+const topics = [
+  "puppies with sensitive stomachs",
+  "adult dogs",
+  "indoor cats",
+  "senior pets",
+  "pets with allergies",
+  "small breed dogs",
+  "large breed dogs",
+  "young kittens",
+  "pets with sensitive skin",
+];
+
+// Question templates
+const questionTemplates = [
+  "Is this product suitable for",
+  "Would you recommend this product for",
+  "Can this product be used daily for",
+  "Is this a good choice for",
+  "Does this product work well for",
+  "Are there any special instructions for using this with",
+  "Is this product safe to use with",
+  "What benefits does this product offer for",
+  "Would this be suitable as a regular choice for",
+  "Can you tell me more about using this product for",
+];
+
+// Dummy answers
+const answers = [
+  "Yes! This product is designed with quality and everyday pet needs in mind.",
+  "We recommend checking the product details to make sure it suits your pet.",
+  "Absolutely! Please follow the feeding or usage instructions on the packaging.",
+  "Thank you for your question! This product is a popular choice among pet owners.",
+  "For the best results, always follow the instructions provided with the product.",
+  "This product has been selected with your pet's comfort and wellbeing in mind.",
+];
+
+// Generate exactly 89 questions
+const createQuestions = (brand) => {
+  const existingQuestions = brand?.questions || [];
+
+  const questions = [...existingQuestions].slice(0, 89);
+
+  const remaining = 89 - questions.length;
+
+  for (let i = 0; i < remaining; i++) {
+    const index = i;
+    const topic = topics[Math.floor(index / questionTemplates.length) % topics.length];
+    const template = questionTemplates[index % questionTemplates.length];
+
+    questions.push({
+      id: `dummy-${brand?.slug || "brand"}-${index}`,
+      name: customerNames[index % customerNames.length],
+      email: "",
+      date: `2026-12-${String((index % 28) + 1).padStart(2, "0")}`,
+      photo: "",
+      question: `${template} ${topic}?`,
+      answer:
+        index % 3 === 0
+          ? answers[index % answers.length]
+          : "",
+    });
+  }
+
+  return questions;
+};
+
+export default function Questions({ brand }) {
+  const [questionList, setQuestionList] = useState(
+    () => createQuestions(brand)
+  );
+
   const [showAll, setShowAll] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
 
   const [questionText, setQuestionText] = useState("");
   const [customerName, setCustomerName] = useState("");
-  const [customerPhoto, setCustomerPhoto] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
 
-  // Sirf 6 questions initially show honge
+  // Brand change hone par questions load honge
+  // Aur popup automatically open hoga
+  useEffect(() => {
+    setQuestionList(createQuestions(brand));
+    setShowAll(false);
+
+    if (brand?.slug) {
+      setIsOpen(true);
+    }
+  }, [brand?.slug]);
+
+  // Initially 6 questions show honge
   const visibleQuestions = showAll
     ? questionList
     : questionList.slice(0, 6);
 
-  // Profile picture upload
-  const handlePhotoUpload = (e) => {
-    const file = e.target.files?.[0];
-
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      alert("Please upload an image file.");
-      return;
-    }
-
-    const photoUrl = URL.createObjectURL(file);
-    setCustomerPhoto(photoUrl);
-  };
-
-  // Add new question at the bottom
+  // Add new question
   const handleAddQuestion = (e) => {
     e.preventDefault();
 
-    if (!questionText.trim() || !customerName.trim()) return;
+    if (
+      !questionText.trim() ||
+      !customerName.trim() ||
+      !customerEmail.trim()
+    ) {
+      return;
+    }
 
     const newQuestion = {
-      id: Date.now(),
+      id: `customer-${Date.now()}`,
       name: customerName.trim(),
+      email: customerEmail.trim(),
       date: new Date().toISOString().slice(0, 10),
-      photo: customerPhoto,
+      photo: "",
       question: questionText.trim(),
       answer: "",
     };
 
-    // New question list ke end mein add hoga
     setQuestionList((prev) => [...prev, newQuestion]);
 
     setQuestionText("");
     setCustomerName("");
-    setCustomerPhoto("");
+    setCustomerEmail("");
     setIsOpen(false);
   };
 
@@ -137,8 +172,10 @@ export default function Questions() {
         </p>
       </div>
 
+      <Line />
+
       {/* Questions List */}
-      <div className="w-full px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24 mt-5 space-y-3">
+      <div className="mt-5 w-full space-y-3 px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24">
         {visibleQuestions.map((item) => (
           <div
             key={item.id}
@@ -182,7 +219,7 @@ export default function Questions() {
             {item.answer && (
               <div className="mt-4 pl-9">
                 <p className="mb-1 text-[11px] font-bold text-[#D99A32]">
-                  ▣ Product Response
+                  ▣ {brand?.name || "Brand"} Response
                 </p>
 
                 <p className="text-[11px] leading-relaxed text-third">
@@ -207,33 +244,34 @@ export default function Questions() {
       {/* Add Question Popup */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/35 px-4"
           onClick={() => setIsOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+            className="w-full max-w-[440px] rounded-[24px] bg-white px-6 py-6 shadow-2xl sm:px-7 sm:py-7"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Popup Heading */}
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-base font-bold text-black">
-                Ask a Question
+              <h2 className="text-[19px] font-bold tracking-tight text-[#111827] sm:text-[20px]">
+                Ask {brand?.name || "a"} Question
               </h2>
 
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="text-2xl leading-none text-gray-500 hover:text-black"
+                aria-label="Close modal"
+                className="cursor-pointer text-xl leading-none text-[#9CA3AF] transition hover:text-[#374151]"
               >
-                ×
+                ✕
               </button>
             </div>
 
             <form onSubmit={handleAddQuestion} className="space-y-4">
-              {/* Customer Name */}
+              {/* Your Name */}
               <div>
-                <label className="mb-2 block text-xs font-semibold text-black">
-                  Your Name
+                <label className="mb-1.5 block text-xs font-semibold text-[#111827] sm:text-[13px]">
+                  Your Name <span className="text-[#EF4444]">*</span>
                 </label>
 
                 <input
@@ -242,81 +280,55 @@ export default function Questions() {
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Enter your name"
                   required
-                  className="w-full rounded-md border border-gray-200 px-3 py-3 text-xs outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-xs text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#F6921E] sm:text-[13px]"
                 />
               </div>
 
-              {/* Customer Photo Upload */}
+              {/* Email */}
               <div>
-                <label className="mb-2 block text-xs font-semibold text-black">
-                  Profile Picture (Optional)
+                <label className="mb-1.5 block text-xs font-semibold text-[#111827] sm:text-[13px]">
+                  Email <span className="text-[#EF4444]">*</span>
                 </label>
 
-                <div className="flex items-center gap-3">
-                  {customerPhoto ? (
-                    <img
-                      src={customerPhoto}
-                      alt="Profile preview"
-                      className="h-12 w-12 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F6921E] text-lg font-bold text-white">
-                      {customerName.trim().charAt(0).toUpperCase() || "?"}
-                    </div>
-                  )}
-
-                  <label className="cursor-pointer rounded-full border border-gray-300 px-4 py-2 text-[11px] font-medium text-third hover:border-primary">
-                    Upload Picture
-
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handlePhotoUpload}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                {customerPhoto && (
-                  <button
-                    type="button"
-                    onClick={() => setCustomerPhoto("")}
-                    className="mt-2 text-[10px] text-red-500"
-                  >
-                    Remove Picture
-                  </button>
-                )}
+                <input
+                  type="email"
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="Enter your email"
+                  required
+                  className="w-full rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-xs text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#F6921E] sm:text-[13px]"
+                />
               </div>
 
-              {/* Customer Question */}
+              {/* Your Question */}
               <div>
-                <label className="mb-2 block text-xs font-semibold text-black">
-                  Your Question
+                <label className="mb-1.5 block text-xs font-semibold text-[#111827] sm:text-[13px]">
+                  Your Question <span className="text-[#EF4444]">*</span>
                 </label>
 
                 <textarea
                   value={questionText}
                   onChange={(e) => setQuestionText(e.target.value)}
-                  placeholder="Write your question here..."
+                  placeholder={`Ask something about ${brand?.name || "this brand"}`}
                   required
                   rows={4}
-                  className="w-full resize-none rounded-md border border-gray-200 px-3 py-3 text-xs outline-none focus:border-primary"
+                  className="w-full resize-none rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-xs text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#F6921E] sm:text-[13px]"
                 />
               </div>
 
-              {/* Buttons */}
-              <div className="flex justify-end gap-3 pt-2">
+              {/* Action Buttons */}
+              <div className="mt-5 grid grid-cols-2 gap-3.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="rounded-full border border-gray-300 px-5 py-2 text-xs font-medium text-gray-600"
+                  className="w-full cursor-pointer rounded-full bg-[#F5F5F5] py-3 text-xs font-semibold text-[#9CA3AF] transition hover:bg-[#EBEBEB] sm:text-[13px]"
                 >
                   Cancel
                 </button>
 
                 <button
                   type="submit"
-                  className="rounded-full bg-primary px-5 py-2 text-xs font-semibold text-white hover:opacity-90"
+                  className="w-full cursor-pointer rounded-full bg-[#F6921E] py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[#E58210] active:scale-[0.99] sm:text-[13px]"
                 >
                   Submit Question
                 </button>

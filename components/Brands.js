@@ -2,8 +2,6 @@
 import { products } from "../app/Data/Products.js";
 import React, { useRef, useState } from "react";
 import brands from "../assets/Brands.png";
-import DownBrandGroup from "../assets/DownBrandGroup.png";
-import UpperBrandGroup from "../assets/UpperBrandGroup.png";
 import YellowCart from "./YellowCart";
 import Cart from "./Cart";
 import arrow from "../assets/arrow.png";
@@ -15,19 +13,31 @@ import BoldButton from "./BoldButton";
 import MaskCat from "../assets/MaskCat.png";
 import White from "../assets/White.png";
 import AddedToCartDrawer from "./AddedToCartDrawer.js";
+import barkwall from "../assets/barkwell.png";
+import pc from "../assets/pc.png";
+import pethut from "../assets/pethut.png";
+import pawsandplay from "../assets/PawsandPlay.png";
+import pawsnestbrand from "../assets/PawNest.png";
+import PromocodeDropdown from "./PromocodeDropdown";
+import HutjournalDropDown from "./HutjournalDropDown";
+import weikfield from "../assets/weikfield.png";
+import vivaria from "../assets/vivaria.png";
+import vetkind from "../assets/vetkind.png";
+import hutchandhomes from "../assets/hutchandhomes.png";
+import Link from "next/link";
+
 function Brands() {
   const foodProducts = products.filter(
-    (product) => product.category === "Foods & Treats"
+    (product) => product.category === "Foods & Treats",
   );
-  
+
   const [selectedProduct, setSelectedProduct] = useState(null);
-    const [showDrawer, setShowDrawer] = useState(false);
-  
-    const handleAddToCart = (product) => {
-      setSelectedProduct(product);
-      setShowDrawer(true);
-    };
-  
+  const [showDrawer, setShowDrawer] = useState(false);
+
+  const handleAddToCart = (product) => {
+    setSelectedProduct(product);
+    setShowDrawer(true);
+  };
 
   const scrollRef = useRef(null);
 
@@ -61,17 +71,112 @@ function Brands() {
         </div>
 
         {/* Brand logos */}
-        <div className="mt-8 flex flex-col items-center gap-6 md:mt-12 md:gap-10">
-          <img
-            className="h-auto w-full max-w-5xl object-contain"
-            src={UpperBrandGroup.src}
-            alt="Barkwell, Paws & Play, VetKind, Hutch & Home"
-          />
-          <img
-            className="h-auto w-full max-w-5xl object-contain"
-            src={DownBrandGroup.src}
-            alt="PetHut, Vivaria, Weikfield"
-          />
+        {/* Brand logos */}
+        <div className="mt-8 flex flex-col items-center gap-6 md:mt-10 md:gap-8">
+          {/* Upper row */}
+          <div className="flex w-full flex-wrap items-center justify-center gap-6 sm:gap-10 md:gap-14 lg:gap-20">
+            <Link
+              href="/brands/barkwell"
+              className="flex items-center justify-center"
+            >
+              <img
+                src={barkwall.src}
+                alt="Barkwell"
+                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
+              />
+            </Link>
+
+            <Link
+              href="/brands/paws-and-play"
+              className="flex items-center justify-center"
+            >
+              <img
+                src={pawsandplay.src}
+                alt="Paws & Play"
+                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
+              />
+            </Link>
+
+            <Link
+              href="/brands/vetkind"
+              className="flex items-center justify-center"
+            >
+              <img
+                src={vetkind.src}
+                alt="Vetkind"
+                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
+              />
+            </Link>
+
+            <Link
+              href="/brands/hutch-and-homes"
+              className="flex items-center justify-center"
+            >
+              <img
+                src={hutchandhomes.src}
+                alt="Hutch & Homes"
+                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
+              />
+            </Link>
+          </div>
+
+          {/* Lower row */}
+          <div className="flex w-full flex-wrap items-center justify-center gap-6 sm:gap-10 md:gap-14 lg:gap-20">
+            <Link
+              href="/brands/pethut"
+              className="flex items-center justify-center"
+            >
+              <img
+                src={pethut.src}
+                alt="PetHut"
+                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
+              />
+            </Link>
+
+            <Link
+              href="/brands/pc"
+              className="flex items-center justify-center"
+            >
+              <img
+                src={pc.src}
+                alt="PC"
+                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
+              />
+            </Link>
+
+            <Link
+              href="/brands/pawnest"
+              className="flex items-center justify-center"
+            >
+              <img
+                src={pawsnestbrand.src}
+                alt="PawNest"
+                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
+              />
+            </Link>
+
+            <Link
+              href="/brands/weikfield"
+              className="flex items-center justify-center"
+            >
+              <img
+                src={weikfield.src}
+                alt="Weikfield"
+                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
+              />
+            </Link>
+
+            <Link
+              href="/brands/vivaria"
+              className="flex items-center justify-center"
+            >
+              <img
+                src={vivaria.src}
+                alt="Vivaria"
+                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
+              />
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -83,17 +188,17 @@ function Brands() {
             className="flex items-stretch gap-3 overflow-x-auto scroll-smooth px-3 py-3 sm:px-4 sm:py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             <div className="shrink-0">
-  <YellowCart
-    title="Buy PetHut"
-    logo={White}
-    image={MaskCat}
-    description={`Everything your pet needs, all in
+              <YellowCart
+                title="Buy PetHut"
+                logo={White}
+                image={MaskCat}
+                description={`Everything your pet needs, all in
 one place. Shop trusted brands
 with fast delivery and no
 unnecessary clutter.`}
-buttonText={'Button Text'}
-  />
-</div>
+                buttonText={"Button Text"}
+              />
+            </div>
 
             {foodProducts.map((product) => (
               <div key={product.id} className="w-[220px] shrink-0">
@@ -175,14 +280,14 @@ buttonText={'Button Text'}
         </div>
       </div>
       {showDrawer && selectedProduct && (
-              <AddedToCartDrawer
-                product={selectedProduct}
-                image={selectedProduct.images?.[0]}
-                plan="hutpass"
-                initialDealsMode={true}
-                onClose={() => setShowDrawer(false)}
-              />
-            )}
+        <AddedToCartDrawer
+          product={selectedProduct}
+          image={selectedProduct.images?.[0]}
+          plan="hutpass"
+          initialDealsMode={true}
+          onClose={() => setShowDrawer(false)}
+        />
+      )}
     </div>
   );
 }
