@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
 import BedsandCrates from "../assets/Beds and Crates.png";
 import Deals from "../assets/Deals.png";
 import Food from "../assets/Food.png";
@@ -17,13 +18,13 @@ export default function Category() {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const categories = [
-    { name: "Beds and Crates", image: BedsandCrates },
-    { name: "Deals", image: Deals },
-    { name: "Food", image: Food },
-    { name: "Health and Wellbeing", image: HealthandWellbeing },
-    { name: "Pet Parent", image: PetParent },
-    { name: "Toys", image: Toys },
-    { name: "Tick and Worm", image: tickandworm },
+    { name: "Beds and Crates", image: BedsandCrates, href: "/shop/beds-crates" },
+    { name: "Deals", image: Deals, href: "/shop/deals" },
+    { name: "Food", image: Food, href: "/shop/food" },
+    { name: "Health and Wellbeing", image: HealthandWellbeing, href: "/shop/health-pharmacy" },
+    { name: "Pet Parent", image: PetParent, href: "/shop" },
+    { name: "Toys", image: Toys, href: "/shop/toys" },
+    { name: "Tick and Worm", image: tickandworm, href: "/shop/health-pharmacy" },
   ];
 
   const handleNext = () => {
@@ -64,13 +65,17 @@ export default function Category() {
           className="flex flex-1 min-w-0 gap-10 overflow-x-auto scroll-smooth [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
         >
           {categories.map((category) => (
-            <div key={category.name} className="shrink-0">
+            <Link
+              key={category.name}
+              href={category.href}
+              className="shrink-0 transition-transform hover:scale-105"
+            >
               <img
                 src={category.image.src}
                 alt={category.name}
                 className="object-contain"
               />
-            </div>
+            </Link>
           ))}
         </div>
 

@@ -3,6 +3,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+
 import png2 from "../assets/png 2.jpg";
 import Group15 from "../assets/Group 15.png";
 import Group2085667987 from "../assets/Group 2085667987.png";
@@ -11,10 +13,13 @@ import Vector3 from "../assets/Vector (3).png";
 
 import TransparentButton from "./TransparentButton";
 import NavbarCartDrawer from "./NavbarCartDrawer";
+import Choose from "./Choose";
 
 const CART_STORAGE_KEY = "pethut-cart";
 
 export default function Navbar() {
+  const router = useRouter();
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -27,7 +32,10 @@ export default function Navbar() {
       const savedCart = localStorage.getItem(CART_STORAGE_KEY);
 
       if (savedCart) {
-        setCartItems(JSON.parse(savedCart));
+        const parsed = JSON.parse(savedCart);
+        queueMicrotask(() => {
+          setCartItems(Array.isArray(parsed) ? parsed : []);
+        });
       }
     } catch (error) {
       console.error("Unable to load cart:", error);
@@ -50,6 +58,9 @@ export default function Navbar() {
     if (!search.trim()) return;
 
     setShowSearchResults(false);
+    setMenuOpen(false);
+
+    router.push(`/shop?q=${encodeURIComponent(search.trim())}`);
   };
 
   const openCart = () => {
@@ -57,9 +68,14 @@ export default function Navbar() {
     setCartOpen(true);
   };
 
+  const cartCount = cartItems.reduce(
+    (total, item) => total + (item.qty || 1),
+    0
+  );
+
   return (
     <main>
-      <nav className="sticky top-0 z-50 w-full bg-white shadow-md px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24 py-4">
+      <nav className="sticky top-0 z-50 w-full bg-white shadow-md px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 py-4">
         <div className="max-w-7xl mx-auto flex flex-wrap lg:flex-nowrap items-center justify-between gap-4">
 
           {/* Logo */}
@@ -106,13 +122,14 @@ export default function Navbar() {
             {search.trim() !== "" && showSearchResults && (
               <div className="absolute top-full left-0 mt-2 z-[60] w-full rounded-xl bg-white shadow-lg border border-gray-100 overflow-hidden">
                 <Link
-                  href="/"
+                  href={`/shop?q=${encodeURIComponent(search.trim())}`}
                   onClick={() => {
                     setShowSearchResults(false);
+                    setMenuOpen(false);
                   }}
                   className="block px-4 py-3 text-sm text-gray-700 hover:bg-secondary transition"
                 >
-                  Search for "{search}"
+                  Search for &ldquo;{search}&rdquo;
                 </Link>
               </div>
             )}
@@ -166,15 +183,15 @@ export default function Navbar() {
                 Cart
               </span>
 
-              {cartItems.length > 0 && (
+              {cartCount > 0 && (
                 <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
-                  {cartItems.reduce((total, item) => total + (item.qty || 1), 0)}
+                  {cartCount}
                 </span>
               )}
             </button>
           </div>
 
-          {/* Sign Up Button */}
+          {/* Desktop Sign Up */}
           <Link href="/register" className="hidden sm:block">
             <TransparentButton text="Sign Up" />
           </Link>
@@ -182,9 +199,10 @@ export default function Navbar() {
           {/* Mobile Menu Icon */}
           <button
             type="button"
-            onClick={() => setMenuOpen(!menuOpen)}
-            className="lg:hidden text-3xl text-gray-800"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="lg:hidden text-3xl text-gray-800 shrink-0"
             aria-label="Toggle menu"
+            aria-expanded={menuOpen}
           >
             {menuOpen ? "✕" : "☰"}
           </button>
@@ -192,7 +210,7 @@ export default function Navbar() {
 
         {/* Mobile Menu */}
         {menuOpen && (
-          <div className="lg:hidden flex flex-col gap-4 pt-5 mt-4 border-t">
+          <div className="lg:hidden flex flex-col gap-4 pt-5 mt-4 border-t border-gray-200">
 
             {/* Hutpass */}
             <Link
@@ -235,9 +253,9 @@ export default function Navbar() {
               />
               <span>Cart</span>
 
-              {cartItems.length > 0 && (
+              {cartCount > 0 && (
                 <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
-                  {cartItems.reduce((total, item) => total + (item.qty || 1), 0)}
+                  {cartCount}
                 </span>
               )}
             </button>
@@ -250,6 +268,11 @@ export default function Navbar() {
             >
               <TransparentButton text="Sign Up" />
             </Link>
+
+            {/* Choose Menu inside Navbar */}
+            <div className="border-t border-gray-200 pt-3">
+              <Choose insideMobileMenu />
+            </div>
           </div>
         )}
       </nav>

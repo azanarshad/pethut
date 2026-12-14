@@ -1,6 +1,5 @@
-
 "use client";
-
+import { createPortal } from "react-dom";
 import React, { useEffect, useRef, useState } from "react";
 import Heading from "./Heading";
 import Line from "./Line";
@@ -35,7 +34,7 @@ const toSrc = (img) => (typeof img === "string" ? img : img?.src);
 const QuoteIcon = () => (
   <svg
     viewBox="0 0 48 36"
-    className="h-6 w-8 fill-primary sm:h-7 sm:w-9"
+    className="h-6 w-8 shrink-0 fill-primary sm:h-7 sm:w-9"
     aria-hidden="true"
   >
     <path d="M0 36V20C0 9 6 2 18 0l2 5C14 7 11 11 11 16h9v20H0zm26 0V20C26 9 32 2 44 0l2 5c-6 2-9 6-9 11h9v20H26z" />
@@ -45,7 +44,7 @@ const QuoteIcon = () => (
 /* ---------- Single review card ---------- */
 function ReviewCard({ name, role, text, photo, rating = 5 }) {
   return (
-    <div className="flex w-[300px] shrink-0 overflow-hidden rounded-2xl border border-gray-200 bg-white sm:w-[380px] md:w-[430px]">
+    <div className="flex w-full min-w-0 shrink-0 basis-full snap-start overflow-hidden rounded-2xl border border-gray-200 bg-white sm:w-[380px] sm:basis-auto md:w-[430px]">
       <div className="flex w-[34%] shrink-0 flex-col items-center justify-center px-2 py-4 text-center">
         <img
           src={photo || toSrc(reviewpic)}
@@ -53,11 +52,11 @@ function ReviewCard({ name, role, text, photo, rating = 5 }) {
           className="h-12 w-12 rounded-full bg-primary object-cover sm:h-14 sm:w-14 md:h-[60px] md:w-[60px]"
         />
 
-        <p className="mt-2 text-[11px] font-bold leading-tight text-primary sm:text-xs md:text-sm">
+        <p className="mt-2 break-words text-[11px] font-bold leading-tight text-primary sm:text-xs md:text-sm">
           {name}
         </p>
 
-        <p className="mt-0.5 text-[9px] leading-tight text-third sm:text-[10px] md:text-[11px]">
+        <p className="mt-0.5 break-words text-[9px] leading-tight text-third sm:text-[10px] md:text-[11px]">
           {role}
         </p>
       </div>
@@ -69,16 +68,14 @@ function ReviewCard({ name, role, text, photo, rating = 5 }) {
           {text}
         </p>
 
-        {/* Divider */}
         <div className="my-3 w-full border-t border-gray-300" />
 
-        {/* Review Rating */}
         <div className="flex items-center gap-1">
           {[1, 2, 3, 4, 5].map((star) => (
             <svg
               key={star}
               viewBox="0 0 20 20"
-              className={`h-4 w-4 ${
+              className={`h-4 w-4 shrink-0 ${
                 star <= rating ? "fill-amber-400" : "fill-gray-300"
               }`}
             >
@@ -122,6 +119,7 @@ function StarRating({ value, onChange }) {
 }
 
 /* ---------- Add Review popup ---------- */
+/* ---------- Add Review popup ---------- */
 function ReviewModal({
   onClose,
   onSubmit,
@@ -131,31 +129,34 @@ function ReviewModal({
 }) {
   const fileRef = useRef(null);
 
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    message: "",
-  });
-
+  const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [rating, setRating] = useState(4);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [errors, setErrors] = useState({});
 
-  // Escape se band + background scroll lock
+  // Escape key + background scroll lock
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
     document.addEventListener("keydown", onKey);
 
-    const prev = document.body.style.overflow;
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
+      document.body.style.overflow = previousOverflow;
     };
   }, [onClose]);
+
+  // Uploaded image URL cleanup
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
 
   const set = (key) => (e) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -163,48 +164,35 @@ function ReviewModal({
   };
 
   const handleFile = (e) => {
-    const f = e.target.files?.[0];
+    const selectedFile = e.target.files?.[0];
+    if (!selectedFile) return;
 
-    if (!f) return;
-
-    if (!["image/jpeg", "image/png"].includes(f.type)) {
-      setErrors((er) => ({
-        ...er,
-        file: "Only JPG or PNG allowed",
-      }));
+    if (!["image/jpeg", "image/png"].includes(selectedFile.type)) {
+      setErrors((er) => ({ ...er, file: "Only JPG or PNG allowed" }));
+      e.target.value = "";
       return;
     }
 
-    if (f.size > MAX_SIZE) {
-      setErrors((er) => ({
-        ...er,
-        file: "Max file size is 3MB",
-      }));
+    if (selectedFile.size > MAX_SIZE) {
+      setErrors((er) => ({ ...er, file: "Max file size is 3MB" }));
+      e.target.value = "";
       return;
     }
 
     setErrors((er) => ({ ...er, file: undefined }));
-    setFile(f);
-    setPreview(URL.createObjectURL(f));
+    setFile(selectedFile);
+    setPreview(URL.createObjectURL(selectedFile));
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
 
     const er = {};
-
     if (!form.name.trim()) er.name = "Name is required";
-
-    if (!/^\S+@\S+\.\S+$/.test(form.email)) {
-      er.email = "Enter a valid email";
-    }
-
-    if (!form.message.trim()) {
-      er.message = "Please tell us more";
-    }
+    if (!/^\S+@\S+\.\S+$/.test(form.email)) er.email = "Enter a valid email";
+    if (!form.message.trim()) er.message = "Please tell us more";
 
     setErrors(er);
-
     if (Object.keys(er).length) return;
 
     onSubmit({
@@ -218,195 +206,211 @@ function ReviewModal({
   };
 
   const inputCls = (hasErr) =>
-    `mt-1 w-full min-w-0 rounded-lg border bg-white px-3 py-1.5 text-xs text-black outline-none transition-colors placeholder:text-gray-400 focus:border-primary ${
-      hasErr ? "border-red-400" : "border-gray-200"
+    `block w-full min-w-0 max-w-full box-border rounded-lg border bg-white px-3 py-2 text-[11px] text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#F6921E] sm:rounded-xl sm:px-4 sm:py-3 sm:text-[13px] ${
+      hasErr ? "border-red-400" : "border-[#E5E7EB]"
     }`;
 
-  return (
+  const labelCls =
+    "mb-1 block text-[11px] font-semibold text-[#111827] sm:mb-1.5 sm:text-[13px]";
+
+  const modal = (
+    /* Overlay: poori screen, kabhi bahar nahi nikalega */
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/35 p-3 sm:p-4"
       onClick={onClose}
     >
-      <form
-        onSubmit={handleSubmit}
+      {/* Popup: mobile par screen ka 88%, max 320px */}
+      <div
+        className="relative box-border flex max-h-[85dvh] w-[88vw] max-w-[320px] flex-col overflow-hidden rounded-2xl bg-white p-3.5 shadow-2xl sm:max-h-[90dvh] sm:w-full sm:max-w-[440px] sm:rounded-[24px] sm:p-7"
         onClick={(e) => e.stopPropagation()}
-        noValidate
-        className="w-full max-w-[380px] rounded-2xl bg-white p-4 shadow-xl sm:p-5"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-black sm:text-base">
+        {/* Heading */}
+        <div className="flex shrink-0 items-center justify-between pb-2.5 sm:pb-4">
+          <h2 className="text-[15px] font-bold tracking-tight text-[#111827] sm:text-[20px]">
             Add a Review
-          </h3>
+          </h2>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-black transition-colors hover:bg-fifth hover:text-black"
+            aria-label="Close modal"
+            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-base leading-none text-[#9CA3AF] transition hover:bg-[#F5F5F5] hover:text-[#374151] sm:h-8 sm:w-8 sm:text-xl"
           >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4 fill-none stroke-current"
-              strokeWidth="2"
-              strokeLinecap="round"
-            >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            ✕
           </button>
         </div>
 
-        {/* Full width divider */}
-        <div className="mt-3 -mx-4 w-[calc(100%+2rem)] sm:-mx-5 sm:w-[calc(100%+2.5rem)]">
-          <Line />
-        </div>
+        <div className="h-px w-full shrink-0 bg-[#E5E7EB]" />
 
-        {/* Product + rating */}
-        <div className="mt-3 flex min-w-0 items-start gap-3">
-          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-fifth">
-            {productImage && (
-              <img
-                src={toSrc(productImage)}
-                alt=""
-                className="h-full w-full object-contain"
+        {/* Scrollable content */}
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+          {/* Product + Rating */}
+          <div className="mt-3 flex min-w-0 items-center gap-2.5 sm:mt-5 sm:gap-3">
+            <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-fifth sm:h-16 sm:w-16 sm:rounded-xl">
+              {productImage && (
+                <img
+                  src={toSrc(productImage)}
+                  alt=""
+                  className="h-full w-full object-contain"
+                />
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="break-words text-[10px] leading-snug text-third sm:text-[13px]">
+                <span className="font-bold text-black">{productBrand}</span>{" "}
+                {productName}
+              </p>
+
+              <div className="mt-1 origin-left scale-90 sm:mt-2 sm:scale-100">
+                <StarRating value={rating} onChange={setRating} />
+              </div>
+            </div>
+          </div>
+
+          {/* Form */}
+          <form
+            id="review-form"
+            onSubmit={handleSubmit}
+            noValidate
+            className="mt-3 min-w-0 space-y-2.5 sm:mt-5 sm:space-y-4"
+          >
+            <div className="min-w-0">
+              <label className={labelCls}>
+                Your Name <span className="text-[#EF4444]">*</span>
+              </label>
+              <input
+                type="text"
+                value={form.name}
+                onChange={set("name")}
+                placeholder="Enter your name"
+                className={inputCls(errors.name)}
               />
-            )}
-          </div>
+              {errors.name && (
+                <span className="mt-1 block text-[10px] text-red-500 sm:text-[11px]">
+                  {errors.name}
+                </span>
+              )}
+            </div>
 
-          <div className="min-w-0 flex-1">
-            <p className="break-words text-[11px] leading-snug text-third">
-              <span className="font-bold text-black">{productBrand}</span>{" "}
-              {productName}
-            </p>
+            <div className="min-w-0">
+              <label className={labelCls}>
+                Email <span className="text-[#EF4444]">*</span>
+              </label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={set("email")}
+                placeholder="Enter your email"
+                className={inputCls(errors.email)}
+              />
+              {errors.email && (
+                <span className="mt-1 block text-[10px] text-red-500 sm:text-[11px]">
+                  {errors.email}
+                </span>
+              )}
+            </div>
 
-            <StarRating value={rating} onChange={setRating} />
-          </div>
+            <div className="min-w-0">
+              <label className={labelCls}>
+                Tell us more <span className="text-[#EF4444]">*</span>
+              </label>
+              <textarea
+                rows={3}
+                value={form.message}
+                onChange={set("message")}
+                placeholder="Enter your question"
+                className={`${inputCls(errors.message)} h-[70px] resize-none sm:h-[100px]`}
+              />
+              {errors.message && (
+                <span className="mt-1 block text-[10px] text-red-500 sm:text-[11px]">
+                  {errors.message}
+                </span>
+              )}
+            </div>
+
+            <div className="min-w-0">
+              <label className={labelCls}>Upload Photo</label>
+
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png, image/jpeg"
+                onChange={handleFile}
+                className="hidden"
+              />
+
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="box-border flex min-h-[64px] w-full max-w-full cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border border-dashed border-[#F6921E] bg-[#FFF4E5] px-3 py-2 text-center text-[10px] text-[#9CA3AF] transition hover:bg-orange-50 sm:min-h-[90px] sm:gap-2 sm:rounded-xl sm:py-3 sm:text-xs"
+              >
+                {preview ? (
+                  <img
+                    src={preview}
+                    alt="Preview"
+                    className="max-h-[80px] max-w-full object-contain"
+                  />
+                ) : (
+                  <>
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-5 w-5 shrink-0 fill-none stroke-[#F6921E] sm:h-7 sm:w-7"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <rect x="3" y="3" width="18" height="18" rx="3" />
+                      <circle cx="9" cy="9" r="1.5" />
+                      <path d="M21 15l-5-5-8 8" />
+                    </svg>
+                    <span>JPG or PNG · Max 3MB</span>
+                  </>
+                )}
+              </button>
+
+              {file && !errors.file && (
+                <p className="mt-1 break-all text-[10px] text-third sm:text-[11px]">
+                  {file.name}
+                </p>
+              )}
+              {errors.file && (
+                <p className="mt-1 text-[10px] text-red-500 sm:text-[11px]">
+                  {errors.file}
+                </p>
+              )}
+            </div>
+          </form>
         </div>
 
-        {/* Name */}
-        <label className="mt-3 block text-[11px] font-semibold text-black">
-          Your Name <span className="text-red-500">*</span>
-          <input
-            type="text"
-            value={form.name}
-            onChange={set("name")}
-            placeholder="Enter your name"
-            className={inputCls(errors.name)}
-          />
-          {errors.name && (
-            <span className="mt-0.5 block text-[10px] font-normal text-red-500">
-              {errors.name}
-            </span>
-          )}
-        </label>
-
-        {/* Email */}
-        <label className="mt-3 block text-[11px] font-semibold text-black">
-          Email <span className="text-red-500">*</span>
-          <input
-            type="email"
-            value={form.email}
-            onChange={set("email")}
-            placeholder="Enter your email"
-            className={inputCls(errors.email)}
-          />
-          {errors.email && (
-            <span className="mt-0.5 block text-[10px] font-normal text-red-500">
-              {errors.email}
-            </span>
-          )}
-        </label>
-
-        {/* Message */}
-        <label className="mt-3 block text-[11px] font-semibold text-black">
-          Tell us more <span className="text-red-500">*</span>
-          <textarea
-            rows={3}
-            value={form.message}
-            onChange={set("message")}
-            placeholder="Enter your question"
-            className={`${inputCls(errors.message)} resize-none break-words`}
-          />
-          {errors.message && (
-            <span className="mt-0.5 block text-[10px] font-normal text-red-500">
-              {errors.message}
-            </span>
-          )}
-        </label>
-
-        {/* Upload */}
-        <p className="mt-3 text-[11px] font-semibold text-black">
-          Upload Photo
-        </p>
-
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/png, image/jpeg"
-          onChange={handleFile}
-          className="hidden"
-        />
-
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          className="mt-1 flex h-16 w-full flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-dashed border-primary bg-fifth text-[10px] text-third transition-colors hover:bg-orange-50"
-        >
-          {preview ? (
-            <img
-              src={preview}
-              alt="Preview"
-              className="h-full w-full object-contain"
-            />
-          ) : (
-            <>
-              <svg
-                viewBox="0 0 24 24"
-                className="h-6 w-6 fill-none stroke-primary"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="3" y="3" width="18" height="18" rx="3" />
-                <circle cx="9" cy="9" r="1.5" />
-                <path d="M21 15l-5-5-8 8" />
-              </svg>
-              JPG or PNG · Max 3MB
-            </>
-          )}
-        </button>
-
-        {file && !errors.file && (
-          <p className="mt-1 truncate text-[10px] text-third">{file.name}</p>
-        )}
-
-        {errors.file && (
-          <p className="mt-1 text-[10px] text-red-500">{errors.file}</p>
-        )}
-
-        {/* Actions */}
-        <div className="mt-4 flex gap-3">
+        {/* Buttons */}
+        <div className="mt-3 grid shrink-0 grid-cols-2 gap-2 border-t border-[#E5E7EB] pt-3 sm:mt-5 sm:gap-3.5 sm:pt-4">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-full bg-gray-100 py-2.5 text-xs font-semibold text-third transition-colors hover:bg-gray-200"
+            className="w-full cursor-pointer rounded-full bg-[#F5F5F5] py-2 text-[11px] font-semibold text-[#9CA3AF] transition hover:bg-[#EBEBEB] sm:py-3 sm:text-[13px]"
           >
             Cancel
           </button>
 
           <button
             type="submit"
-            className="flex-1 rounded-full bg-primary py-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+            form="review-form"
+            className="w-full cursor-pointer rounded-full bg-[#F6921E] py-2 text-[11px] font-semibold text-white shadow-sm transition hover:bg-[#E58210] active:scale-[0.99] sm:py-3 sm:text-[13px]"
           >
             Submit Review
           </button>
         </div>
-      </form>
+      </div>
     </div>
   );
+
+  // Body mein render, taake parent ka width/overflow asar na kare
+  if (typeof document === "undefined") return null;
+  return createPortal(modal, document.body);
 }
 
-/* ---------- Main section ---------- */
+/* ---------- Main Section ---------- */
 export default function Review({
   productImage = null,
   productBrand = "PetHUt Made",
@@ -459,8 +463,9 @@ export default function Review({
   };
 
   return (
-    <div ref={sectionRef}>
+    <div ref={sectionRef} className="w-full min-w-0">
       {/* Heading */}
+      <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
       <Heading
         headingImage={review}
         buttonText={"+ Add a Review"}
@@ -469,12 +474,13 @@ export default function Review({
         rightImage={rightarrow}
         scrollRef={productsRef}
       />
+      </div>
 
-      {/* Horizontal reviews */}
-      <div className="mt-4 w-full px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24">
+      {/* Horizontal Reviews */}
+      <div className="mt-4 w-full min-w-0 px-3 sm:px-10 md:px-12 lg:px-20 xl:px-24">
         <div
           ref={productsRef}
-          className="flex w-full min-w-0 flex-nowrap gap-3 overflow-x-auto scroll-smooth pb-2 sm:gap-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex w-full min-w-0 snap-x snap-mandatory flex-nowrap gap-3 overflow-x-auto scroll-smooth pb-2 sm:gap-4 sm:snap-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {reviews.map((r) => (
             <ReviewCard key={r.id} {...r} />
@@ -482,7 +488,7 @@ export default function Review({
         </div>
       </div>
 
-      {/* Review popup */}
+      {/* Review Popup */}
       {open && (
         <ReviewModal
           onClose={() => setOpen(false)}

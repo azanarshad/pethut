@@ -1,9 +1,13 @@
-import React from 'react'
+import React from "react";
+import Shop from "./Shop";
 
 export default function Cat() {
   return (
-    <div>
-      
-    </div>
-  )
+    <Shop
+      variant="pet"
+      title="Cat Supplies"
+      breadcrumb="Home / Cat"
+      initialPet="Cat"
+    />
+  );
 }

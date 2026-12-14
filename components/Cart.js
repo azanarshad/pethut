@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -22,22 +23,25 @@ export default function Cart({
   const isNew = category?.toUpperCase() === "NEW";
 
   return (
-    <Link href={`/product-detail/${id}`}>
-      <div className="w-full h-full min-h-[330px] max-w-[220px] bg-white rounded-xl shadow-sm overflow-hidden flex flex-col">
+    <Link
+      href={`/product-detail/${id}`}
+      className="mx-auto block w-full max-w-[220px]"
+    >
+      <div className="flex min-h-[330px] h-full w-full flex-col overflow-hidden rounded-xl bg-white shadow-sm">
         {/* Product Image Area */}
-        <div className="relative h-[140px] shrink-0 bg-fifth overflow-hidden flex items-center justify-center">
+        <div className="relative flex h-[140px] shrink-0 items-center justify-center overflow-hidden bg-fifth">
           {image && (
             <img
               src={image}
               alt={name}
-              className="w-full h-full object-cover rounded-xl"
+              className="h-full w-full rounded-xl object-cover"
             />
           )}
 
           {/* Category Badge */}
           {category && (
             <span
-              className={`absolute top-2.5 left-2.5 text-white text-[10px] font-medium px-3 py-1 rounded-full ${
+              className={`absolute left-2.5 top-2.5 rounded-full px-3 py-1 text-[10px] font-medium text-white ${
                 isNew ? "bg-green-600" : "bg-gray-500"
               }`}
             >
@@ -45,7 +49,7 @@ export default function Cart({
             </span>
           )}
 
-          {/* Simple Cross Icon */}
+          {/* Remove Button */}
           {showCross && (
             <button
               type="button"
@@ -55,7 +59,7 @@ export default function Cart({
                 e.stopPropagation();
                 onRemove?.(id);
               }}
-              className="absolute top-1.5 right-2 text-2xl font-normal leading-none text-gray-700 hover:text-black transition"
+              className="absolute right-2 top-1.5 text-2xl font-normal leading-none text-gray-700 transition hover:text-black"
             >
               ×
             </button>
@@ -63,16 +67,16 @@ export default function Cart({
         </div>
 
         {/* Separation Line */}
-        <div className="w-full h-[1px] shrink-0 bg-secondary"></div>
+        <div className="h-[1px] w-full shrink-0 bg-secondary" />
 
         {/* Product Details */}
-        <div className="bg-white px-3 py-3 flex-1 flex flex-col">
+        <div className="flex flex-1 flex-col bg-white px-3 py-3">
           {/* Rating */}
-          <div className="h-[22px] shrink-0 flex items-center gap-1.5 mb-1.5">
+          <div className="mb-1.5 flex h-[22px] shrink-0 items-center gap-1.5">
             <img
               src={Stars.src}
               alt="Rating"
-              className="w-[52px] h-auto object-contain"
+              className="h-auto w-[52px] object-contain"
             />
 
             {rating && (
@@ -81,18 +85,20 @@ export default function Cart({
           </div>
 
           {/* Product Name */}
-          <h3 className="h-[40px] shrink-0 overflow-y-auto text-[12px] font-bold text-black leading-[17px]">
+          <h3 className="h-[40px] shrink-0 overflow-y-auto text-[12px] font-bold leading-[17px] text-black">
             {name}
           </h3>
 
           {/* Brand */}
-          <p className="h-[18px] shrink-0 text-[11px] text-fourth mt-1.5 overflow-hidden">
+          <p className="mt-1.5 h-[18px] shrink-0 overflow-hidden text-[11px] text-fourth">
             {brand}
           </p>
 
           {/* Price */}
-          <div className="h-[20px] shrink-0 flex items-center gap-2 mt-3">
-            <span className="text-[13px] font-bold text-black">{price}</span>
+          <div className="mt-3 flex h-[20px] shrink-0 items-center gap-2">
+            <span className="text-[13px] font-bold text-black">
+              {price}
+            </span>
 
             {oldPrice && (
               <span className="text-[10px] text-fourth line-through">
@@ -123,7 +129,7 @@ export default function Cart({
                   image,
                 });
               }}
-              className={`w-full h-[30px] !mt-0 px-2 py-0 rounded-full text-[11px] font-medium flex items-center justify-center leading-none ${buttonClassName}`}
+              className={`flex h-[30px] w-full items-center justify-center rounded-full px-2 py-0 text-[11px] font-medium leading-none !mt-0 ${buttonClassName}`}
             />
           </div>
         </div>

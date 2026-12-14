@@ -1,5 +1,6 @@
 "use client";
 import React from "react";
+import Link from "next/link";
 
 export default function ArticleCard({
   image,
@@ -7,6 +8,7 @@ export default function ArticleCard({
   title,
   description,
   actionText = "Read more",
+  actionHref = "/hut-journals",
   onActionClick,
   className = "",
 }) {
@@ -42,13 +44,22 @@ export default function ArticleCard({
         </div>
 
         <div className="mt-4 pt-1">
-          <button
-            type="button"
-            onClick={onActionClick}
-            className="text-xs sm:text-[13px] font-semibold text-primary underline underline-offset-4 hover:opacity-80 transition cursor-pointer"
-          >
-            {actionText}
-          </button>
+          {onActionClick ? (
+            <button
+              type="button"
+              onClick={onActionClick}
+              className="text-xs sm:text-[13px] font-semibold text-primary underline underline-offset-4 hover:opacity-80 transition cursor-pointer"
+            >
+              {actionText}
+            </button>
+          ) : (
+            <Link
+              href={actionHref}
+              className="inline-block text-xs sm:text-[13px] font-semibold text-primary underline underline-offset-4 hover:opacity-80 transition"
+            >
+              {actionText}
+            </Link>
+          )}
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Untitled20 from "../assets/Untitled-20 1.png";
 import BoldButton from "./BoldButton";
 import TransparentButton from "./TransparentButton";
@@ -37,15 +38,19 @@ const Banner = () => {
               </h1>
 
               <p className="text-sm sm:text-base md:text-lg text-third mt-3 sm:mt-4 leading-relaxed">
-                Food, treats, toys, and health essentials from the UK's best pet
-                brands. Delivered to your door, as often as you need them.
+                Food, treats, toys, and health essentials from the UK&apos;s best
+                pet brands. Delivered to your door, as often as you need them.
               </p>
             </div>
 
             {/* Buttons */}
             <div className="flex flex-wrap justify-start items-center gap-2 sm:gap-3 md:gap-4 mt-5 sm:mt-6">
-              <BoldButton text="Shop by pet" />
-              <TransparentButton text="How HutPass Works" />
+              <Link href="/shop">
+                <BoldButton text="Shop by pet" />
+              </Link>
+              <Link href="/hutpass">
+                <TransparentButton text="How HutPass Works" />
+              </Link>
             </div>
 
             {/* Desktop Pets Image - Bottom Center */}

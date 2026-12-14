@@ -200,7 +200,7 @@ export default function DogDropdown({ onClose }) {
         {/* Gift Cards */}
         <div className="lg:col-span-1">
           <Link
-            href="/giftcard"
+            href="/gift-card"
             onClick={onClose}
             className="inline-flex items-center gap-1 text-sm font-bold text-black hover:opacity-75 mb-2.5"
           >
@@ -209,7 +209,7 @@ export default function DogDropdown({ onClose }) {
           </Link>
 
           <Link
-            href="/giftcard"
+            href="/gift-card"
             onClick={onClose}
             className="block w-full max-w-[230px] rounded-xl overflow-hidden border-2 border-[#38bdf8] hover:opacity-95 transition shadow-xs"
           >

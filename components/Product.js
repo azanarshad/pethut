@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -24,7 +23,7 @@ const Chip = ({ label, active, onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`rounded-md border px-3 py-1.5 text-[11px] font-medium transition-colors ${
+    className={`max-w-full break-words rounded-md border px-3 py-1.5 text-left text-[11px] font-medium transition-colors ${
       active
         ? "border-primary bg-fifth font-semibold text-primary"
         : "border-gray-200 bg-white text-third hover:border-primary"
@@ -168,9 +167,7 @@ export default function Product({ product }) {
   );
 
   const computedSaveAmount =
-    comparePriceNum > buyOncePriceNum
-      ? comparePriceNum - buyOncePriceNum
-      : 0;
+    comparePriceNum > buyOncePriceNum ? comparePriceNum - buyOncePriceNum : 0;
 
   const computedSavePct =
     comparePriceNum > 0 && computedSaveAmount > 0
@@ -259,19 +256,19 @@ export default function Product({ product }) {
     : [];
 
   return (
-    <section className="mb-12 w-full px-4 sm:px-6 md:px-10 lg:px-16 xl:px-24">
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-[1.08fr_1fr_0.92fr] lg:gap-8">
+    <section className="mb-10 w-full max-w-full overflow-x-hidden px-4 sm:mb-12 sm:px-6 md:px-10 lg:px-16 xl:px-24">
+      <div className="grid w-full min-w-0 grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-[1.08fr_1fr_0.92fr] lg:gap-8">
 
         {/* LEFT: Product Images */}
-        <div className="min-w-0">
+        <div className="min-w-0 max-w-full">
 
           {/* Main Product Image */}
-          <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-fifth sm:aspect-[4/3.8]">
+          <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-fifth sm:aspect-[4/3]">
             {mainImg && (
               <img
                 src={mainImg}
                 alt={product?.name ?? "Product"}
-                className="h-full w-full object-cover rounded-2xl"
+                className="h-full w-full rounded-2xl object-cover"
               />
             )}
 
@@ -280,7 +277,7 @@ export default function Product({ product }) {
               onClick={() => setLiked((v) => !v)}
               aria-label="Add to wishlist"
               aria-pressed={liked}
-              className="absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm transition hover:scale-105"
+              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm transition hover:scale-105"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -299,7 +296,7 @@ export default function Product({ product }) {
           </div>
 
           {/* Product Thumbnails */}
-          <div className="mt-3 grid grid-cols-3 gap-3 sm:mt-3.5 sm:gap-3.5">
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
             {[0, 1, 2].map((i) => {
               const src = toSrc(images[i]);
 
@@ -308,7 +305,7 @@ export default function Product({ product }) {
                   key={i}
                   type="button"
                   onClick={() => src && setActiveImg(i)}
-                  className={`aspect-square overflow-hidden rounded-xl bg-fifth transition sm:aspect-[4/3.6] ${
+                  className={`aspect-square min-w-0 overflow-hidden rounded-xl bg-fifth transition sm:aspect-[4/3] ${
                     activeImg === i && src
                       ? "ring-2 ring-primary"
                       : "hover:ring-1 hover:ring-primary/50"
@@ -318,7 +315,7 @@ export default function Product({ product }) {
                     <img
                       src={src}
                       alt={`${product?.name ?? "Product"} image ${i + 1}`}
-                      className="h-full w-full object-cover rounded-xl"
+                      className="h-full w-full rounded-xl object-cover"
                     />
                   )}
                 </button>
@@ -328,19 +325,19 @@ export default function Product({ product }) {
         </div>
 
         {/* MIDDLE: Product Information */}
-        <div className="min-w-0">
-          <p className="text-[11px] text-third">
+        <div className="min-w-0 max-w-full">
+          <p className="break-words text-[11px] text-third">
             By{" "}
             <span className="font-semibold uppercase tracking-wide text-primary underline">
               {product?.brand ?? "BARKWELL & CO."}
             </span>
           </p>
 
-          <h1 className="mt-1 text-xl font-extrabold leading-snug text-gray-900 sm:text-2xl">
+          <h1 className="mt-1 break-words text-xl font-extrabold leading-snug text-gray-900 sm:text-2xl">
             {product?.name ?? "Complete Chicken & Rice Adult Dry Dog Food"}
           </h1>
 
-          <p className="mt-2 text-xs leading-relaxed text-gray-500 sm:text-[13px]">
+          <p className="mt-2 break-words text-xs leading-relaxed text-gray-500 sm:text-[13px]">
             {product?.description ??
               "Balanced chicken and rice formula for adult dogs. Supports healthy digestion, strong muscles, and sustained energy for everyday wellbeing."}
           </p>
@@ -349,7 +346,7 @@ export default function Product({ product }) {
             <img
               src={Stars.src}
               alt="Rating"
-              className="h-auto w-[64px] object-contain"
+              className="h-auto w-[64px] shrink-0 object-contain"
             />
             <span className="text-[11px] text-gray-400">
               {product?.rating ?? "(2 Reviews)"}
@@ -357,8 +354,8 @@ export default function Product({ product }) {
           </div>
 
           {product?.badge && (
-            <div className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-[#FFF8EC] px-3 py-1.5 text-[10px] font-semibold tracking-wide text-amber-800">
-              <span>{product.badge}</span>
+            <div className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-md border border-amber-200 bg-[#FFF8EC] px-3 py-1.5 text-[10px] font-semibold tracking-wide text-amber-800">
+              <span className="break-words">{product.badge}</span>
             </div>
           )}
 
@@ -383,7 +380,7 @@ export default function Product({ product }) {
 
           {flavours.length > 0 && (
             <div className="mt-5">
-              <p className="text-xs text-gray-600">
+              <p className="break-words text-xs text-gray-600">
                 Flavour:{" "}
                 <strong className="font-bold text-gray-900">{flavour}</strong>
               </p>
@@ -403,7 +400,7 @@ export default function Product({ product }) {
         </div>
 
         {/* RIGHT: Purchase Options */}
-        <div className="flex min-w-0 flex-col gap-3 md:col-span-2 lg:col-span-1">
+        <div className="flex min-w-0 max-w-full flex-col gap-3 md:col-span-2 lg:col-span-1">
 
           {/* Hut Pass Card */}
           <div
@@ -416,7 +413,7 @@ export default function Product({ product }) {
                 setPlan("hutpass");
               }
             }}
-            className={`cursor-pointer rounded-xl border bg-white p-4 text-left transition-colors ${
+            className={`min-w-0 cursor-pointer rounded-xl border bg-white p-3.5 text-left transition-colors sm:p-4 ${
               plan === "hutpass"
                 ? "border-primary ring-1 ring-primary/20"
                 : "border-gray-200 hover:border-gray-300"
@@ -436,14 +433,14 @@ export default function Product({ product }) {
               </span>
             </div>
 
-            <p className="mt-2.5 text-2xl font-extrabold text-gray-900">
+            <p className="mt-2.5 break-words text-xl font-extrabold text-gray-900 sm:text-2xl">
               {money(hutPass.thisOrder ?? product?.price)}{" "}
               <span className="text-[11px] font-normal text-gray-400">
                 this order
               </span>
             </p>
 
-            <p className="mt-1 text-[11px] text-gray-500">
+            <p className="mt-1 break-words text-[11px] text-gray-500">
               <strong className="font-bold text-gray-900">
                 {hutPass.saveText ?? "Save 15% today"}
               </strong>{" "}
@@ -462,7 +459,7 @@ export default function Product({ product }) {
             </button>
 
             <div className="mt-3 border-t border-gray-100 pt-3">
-              <p className="text-sm font-bold text-gray-900">
+              <p className="break-words text-sm font-bold text-gray-900">
                 {money(hutPass.futurePrice ?? product?.price)}{" "}
                 <span className="text-[11px] font-normal text-gray-400">
                   (-{hutPass.futureOff ?? "5%"}) future orders
@@ -473,7 +470,7 @@ export default function Product({ product }) {
                 {benefits.map((b, i) => (
                   <li key={i} className="flex items-center gap-2">
                     {BENEFIT_ICONS[i % BENEFIT_ICONS.length]}
-                    <span>{b}</span>
+                    <span className="min-w-0 break-words">{b}</span>
                   </li>
                 ))}
               </ul>
@@ -491,7 +488,7 @@ export default function Product({ product }) {
                 setPlan("once");
               }
             }}
-            className={`cursor-pointer rounded-xl border bg-white p-4 text-left transition-colors ${
+            className={`min-w-0 cursor-pointer rounded-xl border bg-white p-3.5 text-left transition-colors sm:p-4 ${
               plan === "once"
                 ? "border-primary ring-1 ring-primary/20"
                 : "border-gray-200 hover:border-gray-300"
@@ -511,7 +508,7 @@ export default function Product({ product }) {
               </span>
             </div>
 
-            <p className="mt-1 text-[11px] text-gray-500">
+            <p className="mt-1 break-words text-[11px] text-gray-500">
               <strong className="font-bold text-gray-800">
                 {buyOnceSaveText}
               </strong>{" "}
@@ -522,11 +519,11 @@ export default function Product({ product }) {
           </div>
 
           {/* Offers & Paragraphs */}
-          <div className="space-y-2.5 pt-0.5 text-[11px] leading-relaxed text-gray-500">
+          <div className="min-w-0 space-y-2.5 pt-0.5 text-[11px] leading-relaxed text-gray-500">
             {offers.map((offer, i) => (
               <p key={i} className="flex items-start gap-2">
                 <OfferIcon />
-                <span>
+                <span className="min-w-0 break-words">
                   {offer.text}{" "}
                   {offer.link && (
                     <Link
@@ -541,7 +538,7 @@ export default function Product({ product }) {
             ))}
 
             {extraParagraphs.map((para, i) => (
-              <p key={`p-${i}`} className="text-[11px] text-gray-500">
+              <p key={`p-${i}`} className="break-words text-[11px] text-gray-500">
                 {para}
               </p>
             ))}
@@ -578,12 +575,12 @@ export default function Product({ product }) {
                 </div>
               </div>
 
-              <div className="text-right">
+              <div className="min-w-0 text-right">
                 <p className="text-xs font-bold text-[#28A745]">
                   {product?.stock ?? "In Stock"}
                 </p>
 
-                <p className="mt-0.5 text-[11px] text-gray-500">
+                <p className="mt-0.5 break-words text-[11px] text-gray-500">
                   <strong className="font-bold text-gray-900">
                     {product?.delivery ?? "FREE 1-3 Day delivery"}
                   </strong>{" "}
@@ -592,7 +589,7 @@ export default function Product({ product }) {
               </div>
             </div>
 
-            <div className="mt-3.5 w-full [&_button]:w-full [&_button]:rounded-full">
+            <div className="mt-3.5 w-full max-w-full [&>*]:max-w-full [&_button]:w-full [&_button]:rounded-full">
               <BoldButton
                 text={plan === "hutpass" ? "Set Up Hut Pass" : "Add to Cart"}
                 onClick={handleButton}
@@ -602,15 +599,15 @@ export default function Product({ product }) {
 
           {/* Try this similar item - Existing Scart Component */}
           {similarItem && (
-            <div className="mt-1.5">
+            <div className="mt-1.5 min-w-0 max-w-full">
               <p className="text-xs font-bold text-gray-900 sm:text-sm">
                 Try this similar item by PetHut
               </p>
 
-              <div className="mt-2.5">
+              <div className="mt-2.5 max-w-full overflow-hidden">
                 <Link
                   href={`/product/${similarItem.id}`}
-                  className="block"
+                  className="block max-w-full [&>div]:!w-full [&>div]:!max-w-full"
                 >
                   <Scart
                     id={similarItem.id}

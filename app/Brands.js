@@ -16,7 +16,12 @@ export default function Brands({ brand }) {
       <Navbar />
       <Choose />
 
-      <Multibanner titleImage={brand.banner} />
+      <Multibanner
+        title={brand.name}
+        breadcrumb={`Shop by Brand / ${brand.name}`}
+        titleImage={brand.banner}
+        subtitle={brand.tagline}
+      />
 
       <BrandBanner brand={brand}  />
 

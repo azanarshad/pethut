@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import React from "react";
+import Link from "next/link";
 import arrow from "../assets/arrow.png";
 import Bird from "../assets/Bird.png";
 import Cat from "../assets/Cat.png";
@@ -28,18 +29,18 @@ export default function ScrolHorizontal() {
   const sliderRef = useRef(null);
 
   const animals = [
-    { name: "Dog", image: Dog },
-    { name: "Cat", image: Cat },
-    { name: "Parent", image: Parent },
-    { name: "Horse", image: Horse },
-    { name: "Wild Bird", image: WildBird },
-    { name: "Wild Rabbit", image: WildRabbit },
-    { name: "Hen", image: Hen },
-    { name: "Cow", image: Cow },
-    { name: "Fish", image: Fish },
-    { name: "Reptile", image: reptile },
-    { name: "Rabbit", image: Rabbit },
-    { name: "Bird", image: Bird },
+    { name: "Dog", image: Dog, href: "/dog" },
+    { name: "Cat", image: Cat, href: "/cat" },
+    { name: "Parent", image: Parent, href: "/shop" },
+    { name: "Horse", image: Horse, href: "/shop/horse" },
+    { name: "Wild Bird", image: WildBird, href: "/bird" },
+    { name: "Wild Rabbit", image: WildRabbit, href: "/small-pet" },
+    { name: "Hen", image: Hen, href: "/bird" },
+    { name: "Cow", image: Cow, href: "/shop" },
+    { name: "Fish", image: Fish, href: "/shop/fish" },
+    { name: "Reptile", image: reptile, href: "/shop/reptile" },
+    { name: "Rabbit", image: Rabbit, href: "/small-pet" },
+    { name: "Bird", image: Bird, href: "/bird" },
   ];
 
   const handleNext = () => {
@@ -82,16 +83,17 @@ export default function ScrolHorizontal() {
             className="flex flex-1 min-w-0 gap-4 overflow-x-auto scroll-smooth [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
           >
             {animals.map((animal) => (
-              <div
+              <Link
                 key={animal.name}
-                className="flex flex-col items-center shrink-0"
+                href={animal.href}
+                className="flex flex-col items-center shrink-0 transition-transform hover:scale-105"
               >
                 <img
                   src={animal.image.src}
                   alt={animal.name}
                   className="object-contain"
                 />
-              </div>
+              </Link>
             ))}
           </div>
 
@@ -145,7 +147,9 @@ export default function ScrolHorizontal() {
               Pick, set your schedule, relax, skip or cancel anytime.
             </span>
             <div className="mt-4">
-              <BoldButton text={"Get a Hutpas"} />
+              <Link href="/hutpass">
+                <BoldButton text="Get a HutPass" />
+              </Link>
             </div>
           </div>
 

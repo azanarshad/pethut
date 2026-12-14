@@ -17,14 +17,22 @@ import barkwall from "../assets/barkwell.png";
 import pc from "../assets/pc.png";
 import pethut from "../assets/pethut.png";
 import pawsandplay from "../assets/PawsandPlay.png";
-import pawsnestbrand from "../assets/PawNest.png";
-import PromocodeDropdown from "./PromocodeDropdown";
-import HutjournalDropDown from "./HutjournalDropDown";
 import weikfield from "../assets/weikfield.png";
 import vivaria from "../assets/vivaria.png";
 import vetkind from "../assets/vetkind.png";
 import hutchandhomes from "../assets/hutchandhomes.png";
 import Link from "next/link";
+
+const FEATURED_BRAND_LOGOS = [
+  { name: "Barkwell", href: "/brands/barkwell", image: barkwall },
+  { name: "Paws & Play", href: "/brands/paws-and-play", image: pawsandplay },
+  { name: "Vetkind", href: "/brands/vetkind", image: vetkind },
+  { name: "Hutch & Homes", href: "/brands/hutch-and-homes", image: hutchandhomes },
+  { name: "PC", href: "/brands/pc", image: pc },
+  { name: "PetHut", href: "/brands/pethut", image: pethut },
+  { name: "Vivaria", href: "/brands/vivaria", image: vivaria },
+  { name: "Weikfield", href: "/brands/weikfield", image: weikfield },
+];
 
 function Brands() {
   const foodProducts = products.filter(
@@ -70,113 +78,21 @@ function Brands() {
           </p>
         </div>
 
-        {/* Brand logos */}
-        {/* Brand logos */}
-        <div className="mt-8 flex flex-col items-center gap-6 md:mt-10 md:gap-8">
-          {/* Upper row */}
-          <div className="flex w-full flex-wrap items-center justify-center gap-6 sm:gap-10 md:gap-14 lg:gap-20">
+        {/* Brand logos: 4 top row + 4 bottom row */}
+        <div className="mx-auto mt-8 grid max-w-5xl grid-cols-2 items-center justify-items-center gap-x-8 gap-y-8 sm:grid-cols-4 sm:gap-x-10 md:mt-10 md:gap-x-14 md:gap-y-10 lg:gap-x-16">
+          {FEATURED_BRAND_LOGOS.map((item) => (
             <Link
-              href="/brands/barkwell"
-              className="flex items-center justify-center"
+              key={item.name}
+              href={item.href}
+              className="flex h-14 w-full items-center justify-center sm:h-16"
             >
               <img
-                src={barkwall.src}
-                alt="Barkwell"
-                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
+                src={item.image.src}
+                alt={item.name}
+                className="max-h-12 w-auto max-w-[130px] object-contain transition-transform duration-200 hover:scale-105 sm:max-h-14 md:max-h-16 md:max-w-[155px]"
               />
             </Link>
-
-            <Link
-              href="/brands/paws-and-play"
-              className="flex items-center justify-center"
-            >
-              <img
-                src={pawsandplay.src}
-                alt="Paws & Play"
-                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
-              />
-            </Link>
-
-            <Link
-              href="/brands/vetkind"
-              className="flex items-center justify-center"
-            >
-              <img
-                src={vetkind.src}
-                alt="Vetkind"
-                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
-              />
-            </Link>
-
-            <Link
-              href="/brands/hutch-and-homes"
-              className="flex items-center justify-center"
-            >
-              <img
-                src={hutchandhomes.src}
-                alt="Hutch & Homes"
-                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
-              />
-            </Link>
-          </div>
-
-          {/* Lower row */}
-          <div className="flex w-full flex-wrap items-center justify-center gap-6 sm:gap-10 md:gap-14 lg:gap-20">
-            <Link
-              href="/brands/pethut"
-              className="flex items-center justify-center"
-            >
-              <img
-                src={pethut.src}
-                alt="PetHut"
-                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
-              />
-            </Link>
-
-            <Link
-              href="/brands/pc"
-              className="flex items-center justify-center"
-            >
-              <img
-                src={pc.src}
-                alt="PC"
-                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
-              />
-            </Link>
-
-            <Link
-              href="/brands/pawnest"
-              className="flex items-center justify-center"
-            >
-              <img
-                src={pawsnestbrand.src}
-                alt="PawNest"
-                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
-              />
-            </Link>
-
-            <Link
-              href="/brands/weikfield"
-              className="flex items-center justify-center"
-            >
-              <img
-                src={weikfield.src}
-                alt="Weikfield"
-                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
-              />
-            </Link>
-
-            <Link
-              href="/brands/vivaria"
-              className="flex items-center justify-center"
-            >
-              <img
-                src={vivaria.src}
-                alt="Vivaria"
-                className="h-12 w-auto max-w-[110px] object-contain transition-transform duration-200 hover:scale-105 sm:h-14 md:h-16"
-              />
-            </Link>
-          </div>
+          ))}
         </div>
       </section>
 
@@ -196,7 +112,8 @@ function Brands() {
 one place. Shop trusted brands
 with fast delivery and no
 unnecessary clutter.`}
-                buttonText={"Button Text"}
+                buttonText="Shop All"
+                href="/shop"
               />
             </div>
 
@@ -272,9 +189,12 @@ unnecessary clutter.`}
                 Smart tech, stylish finds and more
               </p>
 
-              <div className="mt-1.5 origin-left scale-[0.6] sm:mt-2 sm:scale-75 md:scale-90 lg:scale-100">
+              <Link
+                href="/shop"
+                className="mt-1.5 inline-block origin-left scale-[0.6] sm:mt-2 sm:scale-75 md:scale-90 lg:scale-100"
+              >
                 <BoldButton text="Shop now" />
-              </div>
+              </Link>
             </div>
           </div>
         </div>

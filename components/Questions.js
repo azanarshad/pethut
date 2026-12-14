@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useState } from "react";
@@ -78,7 +77,8 @@ const createQuestions = (brand) => {
 
   for (let i = 0; i < remaining; i++) {
     const index = i;
-    const topic = topics[Math.floor(index / questionTemplates.length) % topics.length];
+    const topic =
+      topics[Math.floor(index / questionTemplates.length) % topics.length];
     const template = questionTemplates[index % questionTemplates.length];
 
     questions.push({
@@ -88,10 +88,7 @@ const createQuestions = (brand) => {
       date: `2026-12-${String((index % 28) + 1).padStart(2, "0")}`,
       photo: "",
       question: `${template} ${topic}?`,
-      answer:
-        index % 3 === 0
-          ? answers[index % answers.length]
-          : "",
+      answer: index % 3 === 0 ? answers[index % answers.length] : "",
     });
   }
 
@@ -99,8 +96,8 @@ const createQuestions = (brand) => {
 };
 
 export default function Questions({ brand }) {
-  const [questionList, setQuestionList] = useState(
-    () => createQuestions(brand)
+  const [questionList, setQuestionList] = useState(() =>
+    createQuestions(brand),
   );
 
   const [showAll, setShowAll] = useState(false);
@@ -122,19 +119,13 @@ export default function Questions({ brand }) {
   }, [brand?.slug]);
 
   // Initially 6 questions show honge
-  const visibleQuestions = showAll
-    ? questionList
-    : questionList.slice(0, 6);
+  const visibleQuestions = showAll ? questionList : questionList.slice(0, 6);
 
   // Add new question
   const handleAddQuestion = (e) => {
     e.preventDefault();
 
-    if (
-      !questionText.trim() ||
-      !customerName.trim() ||
-      !customerEmail.trim()
-    ) {
+    if (!questionText.trim() || !customerName.trim() || !customerEmail.trim()) {
       return;
     }
 
@@ -158,12 +149,14 @@ export default function Questions({ brand }) {
 
   return (
     <section className="w-full">
-      {/* Heading */}
-      <Heading
-        headingImage={questionsImage}
-        buttonText="+ Add a Question"
-        onButtonClick={() => setIsOpen(true)}
-      />
+      <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
+        {/* Heading */}
+        <Heading
+          headingImage={questionsImage}
+          buttonText="+ Add a Question"
+          onButtonClick={() => setIsOpen(true)}
+        />
+      </div>
 
       {/* Customer Questions Count */}
       <div className="w-full px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24">
@@ -201,9 +194,7 @@ export default function Questions({ brand }) {
                     {item.name}
                   </p>
 
-                  <span className="text-[9px] text-fourth">
-                    {item.date}
-                  </span>
+                  <span className="text-[9px] text-fourth">{item.date}</span>
                 </div>
               </div>
             </div>

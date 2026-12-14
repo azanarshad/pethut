@@ -3,6 +3,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+
 import DogDropdown from "./DogDropdown";
 import DropDown from "../assets/Dropdown.png";
 import barkwall from "../assets/barkwell.png";
@@ -10,14 +11,14 @@ import pc from "../assets/pc.png";
 import pethut from "../assets/pethut.png";
 import pawsandplay from "../assets/PawsandPlay.png";
 import pawsnestbrand from "../assets/PawNest.png";
+
 import PromocodeDropdown from "./PromocodeDropdown";
 import HutjournalDropDown from "./HutjournalDropDown";
-import weikfield from '../assets/weikfield.png'
-import vivaria from '../assets/vivaria.png'
-import vetkind from '../assets/vetkind.png'
-import hutchandhomes from '../assets/hutchandhomes.png'
 
-
+import weikfield from "../assets/weikfield.png";
+import vivaria from "../assets/vivaria.png";
+import vetkind from "../assets/vetkind.png";
+import hutchandhomes from "../assets/hutchandhomes.png";
 
 export const individualBrands = [
   { name: "PetHut", slug: "pethut", image: pethut, href: "/brands/pethut" },
@@ -31,8 +32,7 @@ export const individualBrands = [
   { name: "Hutch & Homes", slug: "hutch-and-homes", image: hutchandhomes, href: "/brands/hutch-and-homes" },
 ];
 
-
-export default function Choose() {
+export default function Choose({ insideMobileMenu = false }) {
   const [activeDropdown, setActiveDropdown] = useState(null);
   const containerRef = useRef(null);
 
@@ -46,7 +46,7 @@ export default function Choose() {
     { name: "The Hut Journals", href: "/hut-journals", dropdownKey: "journal" },
   ];
 
-  // Bahir click karne par open dropdown band ho jaye
+  // Original outside-click functionality
   useEffect(() => {
     const handleOutsideClick = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
@@ -55,7 +55,10 @@ export default function Choose() {
     };
 
     document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
   }, []);
 
   const toggleDropdown = (key) => {
@@ -65,10 +68,20 @@ export default function Choose() {
   return (
     <div
       ref={containerRef}
-      className="relative w-full px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24"
+      className={
+        insideMobileMenu
+          ? "relative w-full"
+          : "hidden lg:block relative w-full px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24"
+      }
     >
       <nav>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:items-center lg:justify-between gap-3 lg:gap-6 text-third">
+        <div
+          className={
+            insideMobileMenu
+              ? "flex flex-col items-stretch gap-1 text-third"
+              : "grid grid-cols-2 sm:grid-cols-4 lg:flex lg:items-center lg:justify-between gap-3 lg:gap-6 text-third"
+          }
+        >
           {menuItems.map((item) => {
             if (item.dropdownKey) {
               const isOpen = activeDropdown === item.dropdownKey;
@@ -79,7 +92,11 @@ export default function Choose() {
                     type="button"
                     onClick={() => toggleDropdown(item.dropdownKey)}
                     aria-expanded={isOpen}
-                    className="w-full flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-3 sm:px-2 lg:px-3 lg:py-2 hover:bg-secondary transition cursor-pointer"
+                    className={`w-full flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-3 sm:px-2 lg:px-3 lg:py-2 hover:bg-secondary transition cursor-pointer ${
+                      insideMobileMenu
+                        ? "justify-between text-left"
+                        : "justify-center"
+                    }`}
                   >
                     <span className="text-sm sm:text-base font-medium">
                       {item.name}
@@ -103,7 +120,11 @@ export default function Choose() {
               <div key={item.name}>
                 <Link
                   href={item.href}
-                  className="w-full flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-3 sm:px-2 lg:px-3 lg:py-2 hover:bg-secondary transition cursor-pointer"
+                  className={`w-full flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-3 sm:px-2 lg:px-3 lg:py-2 hover:bg-secondary transition cursor-pointer ${
+                    insideMobileMenu
+                      ? "justify-start text-left"
+                      : "justify-center"
+                  }`}
                 >
                   <span className="text-sm sm:text-base font-medium">
                     {item.name}
@@ -115,21 +136,26 @@ export default function Choose() {
         </div>
       </nav>
 
-      {/* Dog Dropdown Panel */}
+      {/* Original Dog Dropdown Panel */}
       {activeDropdown === "dog" && (
         <div className="mt-2 z-50 w-full">
           <DogDropdown onClose={() => setActiveDropdown(null)} />
         </div>
       )}
 
-      {/* Brands Dropdown Panel */}
+      {/* Original Brands Dropdown Panel */}
       {activeDropdown === "brands" && (
-        <div className="absolute left-0 top-full mt-2 z-50 w-full rounded-xl bg-white border border-gray-100 shadow-lg p-5 sm:p-6">
+        <div
+          className={`${
+            insideMobileMenu
+              ? "relative left-0 top-0"
+              : "absolute left-0 top-full"
+          } mt-2 z-50 w-full rounded-xl bg-white border border-gray-100 shadow-lg p-5 sm:p-6`}
+        >
           <div className="flex items-center justify-between mb-5">
             <h2 className="text-lg font-semibold text-third">
               Explore Our Brands
             </h2>
-
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
@@ -157,14 +183,14 @@ export default function Choose() {
         </div>
       )}
 
-      {/* Promo Codes Dropdown Panel */}
+      {/* Original Promo Codes Dropdown Panel */}
       {activeDropdown === "promo" && (
         <div className="mt-2 z-50 w-full">
           <PromocodeDropdown onClose={() => setActiveDropdown(null)} />
         </div>
       )}
 
-      {/* The Hut Journals Dropdown Panel */}
+      {/* Original Hut Journals Dropdown Panel */}
       {activeDropdown === "journal" && (
         <div className="mt-2 z-50 w-full">
           <HutjournalDropDown onClose={() => setActiveDropdown(null)} />

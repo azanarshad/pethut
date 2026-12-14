@@ -1,19 +1,10 @@
 
-import pethut from "../../assets/pethut.png";
-import pawsandplay from "../../assets/PawsandPlay.png";
-import barkwell from "../../assets/barkwell.png";
-import pc from "../../assets/pc.png";
-import pawnest from "../../assets/PawNest.png";
-import weikfield from "../../assets/weikfield.png";
-import vivaria from "../../assets/vivaria.png";
-import vetkind from "../../assets/vetkind.png";
-import hutchandhomes from "../../assets/hutchandhomes.png";
-
 export const brandsData = [
   {
     name: "PetHut",
     slug: "pethut",
-    banner: pethut,
+    banner: "/brands/pethut.png",
+    tagline: "Everyday pet essentials, nutrition & care made simple.",
     description: "",
     socialLinks: [
       { name: "Instagram", href: "https://instagram.com/pethut" },
@@ -45,7 +36,8 @@ export const brandsData = [
   {
     name: "Paws & Play",
     slug: "paws-and-play",
-    banner: pawsandplay,
+    banner: "/brands/pawsandplay.png",
+    tagline: "Interactive toys & essentials built for happy playtimes.",
     description: "",
     socialLinks: [
       { name: "Instagram", href: "https://instagram.com/pawsandplay" },
@@ -77,7 +69,8 @@ export const brandsData = [
   {
     name: "Barkwell",
     slug: "barkwell",
-    banner: barkwell,
+    banner: "/brands/barkwell.png",
+    tagline: "Wholesome recipes & trusted care since 1971.",
     description: "",
     socialLinks: [
       { name: "Instagram", href: "https://instagram.com/barkwell" },
@@ -109,7 +102,8 @@ export const brandsData = [
   {
     name: "PC",
     slug: "pc",
-    banner: pc,
+    banner: "/brands/pc.png",
+    tagline: "Thoughtfully crafted essentials for dogs and cats.",
     description: "",
     socialLinks: [
       { name: "Instagram", href: "https://instagram.com/pc" },
@@ -141,7 +135,8 @@ export const brandsData = [
   {
     name: "PawNest",
     slug: "pawnest",
-    banner: pawnest,
+    banner: "/brands/pawnest.png",
+    tagline: "Premium nutrition & care for your beloved pets.",
     description: "",
     socialLinks: [
       { name: "Instagram", href: "https://instagram.com/pawnest" },
@@ -173,7 +168,8 @@ export const brandsData = [
   {
     name: "Weikfield",
     slug: "weikfield",
-    banner: weikfield,
+    banner: "/brands/weikfield.png",
+    tagline: "Trusted quality recipes crafted since 1956.",
     description: "",
     socialLinks: [
       { name: "Instagram", href: "https://instagram.com/weikfield" },
@@ -205,7 +201,8 @@ export const brandsData = [
   {
     name: "Vivaria",
     slug: "vivaria",
-    banner: vivaria,
+    banner: "/brands/vivaria.png",
+    tagline: "Natural ecological care & nutrition for happy pets.",
     description: "",
     socialLinks: [
       { name: "Instagram", href: "https://instagram.com/vivaria" },
@@ -237,7 +234,8 @@ export const brandsData = [
   {
     name: "Vetkind",
     slug: "vetkind",
-    banner: vetkind,
+    banner: "/brands/vetkind.png",
+    tagline: "Vet-inspired wellbeing where pets are family.",
     description: "",
     socialLinks: [
       { name: "Instagram", href: "https://instagram.com/vetkind" },
@@ -269,7 +267,8 @@ export const brandsData = [
   {
     name: "Hutch & Homes",
     slug: "hutch-and-homes",
-    banner: hutchandhomes,
+    banner: "/brands/hutchandhomes.png",
+    tagline: "Cosy habitats & comfort essentials for every home.",
     description: "",
     socialLinks: [
       { name: "Instagram", href: "https://instagram.com/hutchandhomes" },

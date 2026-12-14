@@ -32,6 +32,7 @@ export default function Newinhut() {
         headingImage={New.src}
         subtitle={"Fresh arrivals from UK pet brands, added this week."}
         buttonText={"See All ->"}
+        buttonHref="/shop/toys"
       />
 
       <div className="w-full px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 my-6 md:my-8">
