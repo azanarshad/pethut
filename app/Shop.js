@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useMemo, useState, useRef } from "react";
@@ -29,16 +30,16 @@ import BirdAvatar from "@/assets/Bird.png";
 import FishAvatar from "@/assets/Fish.png";
 import HorseAvatar from "@/assets/Horse.png";
 import ReptileAvatar from "@/assets/reptile.png";
-import foodbowl from '../assets/foodbowl.png'
-import traets from '../assets/treats.png'
-import toyss from '../assets/toyss.png'
-import collars from '../assets/collars.png'
-import flea from '../assets/flea and tick.png'
-import beds from '../assets/beds.png'
-import crates from '../assets/crates.png'
-import yudijest from '../assets/yudijest.png'
-import left from '../assets/leftarrow.png'
 
+import foodbowl from "../assets/foodbowl.png";
+import traets from "../assets/treats.png";
+import toyss from "../assets/toyss.png";
+import collars from "../assets/collars.png";
+import flea from "../assets/flea and tick.png";
+import beds from "../assets/beds.png";
+import crates from "../assets/crates.png";
+import yudijest from "../assets/yudijest.png";
+import left from "../assets/leftarrow.png";
 
 import barkwellImg from "@/assets/barkwell.png";
 import pcImg from "@/assets/pc.png";
@@ -97,6 +98,7 @@ const SIDEBAR_CATEGORY_LINKS = [
 
 const LIFESTAGE_OPTIONS = ["Puppy", "Adult", "Senior"];
 const DIETARY_OPTIONS = ["Grain Free", "Natural", "Indoor"];
+
 const PRICE_OPTIONS = [
   { value: "under-10", label: "Less than £10" },
   { value: "10-20", label: "£10 to £20" },
@@ -105,7 +107,9 @@ const PRICE_OPTIONS = [
   { value: "50-75", label: "£50 to £75" },
   { value: "above-100", label: "Above £100" },
 ];
+
 const RATING_OPTIONS = [4, 3, 2, 1];
+
 const SORT_OPTIONS = [
   { value: "featured", label: "Featured" },
   { value: "price-low", label: "Price: Low to High" },
@@ -115,21 +119,26 @@ const SORT_OPTIONS = [
 
 const parsePrice = (price) => {
   if (typeof price === "number") return price;
+
   const parsed = Number(String(price ?? "").replace(/[^0-9.-]/g, ""));
+
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
 const resolveLifestage = (item) => {
   const name = String(item.name ?? "").toLowerCase();
   const guideAge = String(item.details?.guide?.age ?? "").toLowerCase();
+
   if (name.includes("puppy") || name.includes("kitten")) return "Puppy";
   if (name.includes("senior")) return "Senior";
   if (name.includes("adult") || guideAge === "adult") return "Adult";
+
   return "All Ages";
 };
 
 const matchesCategorySelection = (product, selectedCategories) => {
   if (!selectedCategories.length) return true;
+
   const name = String(product.name ?? "").toLowerCase();
   const cat = String(product.category ?? "").toLowerCase();
   const desc = String(product.raw?.description ?? "").toLowerCase();
@@ -137,9 +146,15 @@ const matchesCategorySelection = (product, selectedCategories) => {
 
   return selectedCategories.some((selected) => {
     const c = selected.toLowerCase();
+
     if (c === "food" || c === "pet food" || c === "foods & treats") {
-      return cat === "foods & treats" || cat.includes("food") || name.includes("food");
+      return (
+        cat === "foods & treats" ||
+        cat.includes("food") ||
+        name.includes("food")
+      );
     }
+
     if (c === "dry food") {
       return (
         (cat === "foods & treats" || name.includes("food")) &&
@@ -147,27 +162,39 @@ const matchesCategorySelection = (product, selectedCategories) => {
         !name.includes("treat")
       );
     }
+
     if (c === "wet food") {
       return desc.includes("wet") || name.includes("tuna");
     }
+
     if (c === "treats") {
       return name.includes("treat");
     }
+
     if (c === "toys" || c === "toys & play" || c === "new") {
-      return cat === "new" || name.includes("toy") || name.includes("ball") || name.includes("disc");
+      return (
+        cat === "new" ||
+        name.includes("toy") ||
+        name.includes("ball") ||
+        name.includes("disc")
+      );
     }
+
     if (c === "deals") {
       return product.onSale || badge === "best seller";
     }
+
     if (c === "puppy food") {
       return name.includes("puppy") || name.includes("kitten");
     }
+
     return cat.includes(c) || name.includes(c) || desc.includes(c);
   });
 };
 
 const matchesPriceBuckets = (numericPrice, selectedBuckets) => {
   if (!selectedBuckets.length) return true;
+
   return selectedBuckets.some((bucket) => {
     switch (bucket) {
       case "under-10":
@@ -192,8 +219,6 @@ const toggleListItem = (list, val) =>
   list.includes(val) ? list.filter((x) => x !== val) : [...list, val];
 
 function CheckboxTick({ checked }) {
-
-  
   return (
     <span
       className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${
@@ -202,7 +227,12 @@ function CheckboxTick({ checked }) {
           : "border-gray-300 bg-white text-transparent"
       }`}
     >
-      <svg viewBox="0 0 12 10" fill="none" className="h-2.5 w-2.5" aria-hidden="true">
+      <svg
+        viewBox="0 0 12 10"
+        fill="none"
+        className="h-2.5 w-2.5"
+        aria-hidden="true"
+      >
         <path
           d="M1 5.2L4.2 8.4L11 1.6"
           stroke="currentColor"
@@ -245,22 +275,18 @@ function SidebarFilterSection({ title, children, defaultOpen = true }) {
         className="flex w-full items-center justify-between text-left text-xs font-bold text-gray-800 cursor-pointer"
       >
         <span>{title}</span>
-        <span className="text-[11px] text-gray-400">{open ? "−" : "+"}</span>
+        <span className="text-[11px] text-gray-400">
+          {open ? "−" : "+"}
+        </span>
       </button>
+
       {open && <div className="mt-2.5 space-y-2">{children}</div>}
     </div>
   );
 }
 
-
 export default function Shop({
-
-
-  
-
-
-
-  variant = "pet", // "pet" (Dog default template) | "category" (Pet Food template)
+  variant = "pet",
   title = "Dog Supplies",
   breadcrumb = "Home / Dog",
   initialBrand = "",
@@ -299,35 +325,38 @@ function ShopContent({
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [showDrawer, setShowDrawer] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const categorySliderRef = useRef(null)
-const brandSliderRef = useRef(null)
 
+  const categorySliderRef = useRef(null);
+  const brandSliderRef = useRef(null);
 
+  const scrollSlider = (ref, direction) => {
+    if (!ref.current) return;
 
-const scrollSlider = (ref, direction) => {
-  if (!ref.current) return;
-
-  ref.current.scrollBy({
-    left: direction * ref.current.clientWidth,
-    behavior: "smooth",
-  });
-};
+    ref.current.scrollBy({
+      left: direction * ref.current.clientWidth,
+      behavior: "smooth",
+    });
+  };
 
   const [selectedBrands, setSelectedBrands] = useState(
     initialBrand ? [initialBrand] : [],
   );
+
   const [selectedCategories, setSelectedCategories] = useState(
     initialCategory ? [initialCategory] : [],
   );
+
   const [selectedPets, setSelectedPets] = useState(
     initialPet ? [initialPet] : [],
   );
+
   const [selectedLifestages, setSelectedLifestages] = useState([]);
   const [selectedFlavours, setSelectedFlavours] = useState([]);
   const [selectedDietary, setSelectedDietary] = useState([]);
   const [selectedSizes, setSelectedSizes] = useState([]);
   const [selectedPrices, setSelectedPrices] = useState([]);
   const [selectedRatings, setSelectedRatings] = useState([]);
+
   const [dealsOnly, setDealsOnly] = useState(Boolean(initialDealsOnly));
   const [searchTerm, setSearchTerm] = useState(initialSearch || "");
   const [sortBy, setSortBy] = useState("featured");
@@ -344,6 +373,7 @@ const scrollSlider = (ref, direction) => {
   const normalizedProducts = useMemo(() => {
     return products.map((item) => {
       const numericPrice = parsePrice(item.price);
+
       const numericOldPrice =
         item.oldPrice != null ? parsePrice(item.oldPrice) : null;
 
@@ -362,7 +392,9 @@ const scrollSlider = (ref, direction) => {
         numericOldPrice,
         rating: Number(item.rating ?? 4.8),
         badge: item.badge || "",
-        onSale: Boolean(numericOldPrice !== null && numericOldPrice > numericPrice),
+        onSale: Boolean(
+          numericOldPrice !== null && numericOldPrice > numericPrice,
+        ),
         image: item.images?.[0] || "",
         raw: item,
       };
@@ -373,6 +405,7 @@ const scrollSlider = (ref, direction) => {
     () => Array.from(new Set(normalizedProducts.map((p) => p.brand))),
     [normalizedProducts],
   );
+
   const allFlavourNames = useMemo(
     () =>
       Array.from(
@@ -380,6 +413,7 @@ const scrollSlider = (ref, direction) => {
       ),
     [normalizedProducts],
   );
+
   const allSizeNames = useMemo(
     () =>
       Array.from(
@@ -393,6 +427,7 @@ const scrollSlider = (ref, direction) => {
 
     if (searchTerm.trim()) {
       const q = searchTerm.trim().toLowerCase();
+
       result = result.filter(
         (p) =>
           p.name.toLowerCase().includes(q) ||
@@ -404,11 +439,13 @@ const scrollSlider = (ref, direction) => {
 
     if (selectedBrands.length) {
       const lowered = selectedBrands.map((b) => b.toLowerCase());
+
       result = result.filter((p) => lowered.includes(p.brand.toLowerCase()));
     }
 
     if (selectedPets.length) {
       const lowered = selectedPets.map((petName) => petName.toLowerCase());
+
       result = result.filter((p) => lowered.includes(p.petType.toLowerCase()));
     }
 
@@ -419,7 +456,9 @@ const scrollSlider = (ref, direction) => {
     }
 
     if (selectedLifestages.length) {
-      result = result.filter((p) => selectedLifestages.includes(p.lifestage));
+      result = result.filter((p) =>
+        selectedLifestages.includes(p.lifestage),
+      );
     }
 
     if (selectedFlavours.length) {
@@ -431,6 +470,7 @@ const scrollSlider = (ref, direction) => {
     if (selectedDietary.length) {
       result = result.filter((p) => {
         const txt = `${p.name} ${p.raw?.description ?? ""}`.toLowerCase();
+
         return selectedDietary.some((d) => txt.includes(d.toLowerCase()));
       });
     }
@@ -449,6 +489,7 @@ const scrollSlider = (ref, direction) => {
 
     if (selectedRatings.length) {
       const minRating = Math.min(...selectedRatings);
+
       result = result.filter((p) => p.rating >= minRating);
     }
 
@@ -483,15 +524,22 @@ const scrollSlider = (ref, direction) => {
     sortBy,
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / ITEMS_PER_PAGE));
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredProducts.length / ITEMS_PER_PAGE),
+  );
+
   const safePage = Math.min(currentPage, totalPages);
+
   const paginatedProducts = useMemo(() => {
     const start = (safePage - 1) * ITEMS_PER_PAGE;
+
     return filteredProducts.slice(start, start + ITEMS_PER_PAGE);
   }, [filteredProducts, safePage]);
 
   const recommendedProducts = useMemo(() => {
     const pool = filteredProducts.length ? filteredProducts : normalizedProducts;
+
     return pool.slice(0, 3);
   }, [filteredProducts, normalizedProducts]);
 
@@ -523,17 +571,24 @@ const scrollSlider = (ref, direction) => {
     setCurrentPage(1);
   };
 
-  const visibleBrands = showAllBrands ? allBrandNames : allBrandNames.slice(0, 6);
-  const visibleSizes = showAllSizes ? allSizeNames : allSizeNames.slice(0, 6);
+  const visibleBrands = showAllBrands
+    ? allBrandNames
+    : allBrandNames.slice(0, 6);
+
+  const visibleSizes = showAllSizes
+    ? allSizeNames
+    : allSizeNames.slice(0, 6);
 
   const filterSidebarContent = (
     <div className="space-y-2 text-xs">
       {/* Quick Category Links */}
       <div className="pb-2">
         <p className="mb-2 text-xs font-bold text-gray-900">Categories</p>
+
         <ul className="space-y-1.5">
           {SIDEBAR_CATEGORY_LINKS.map((catLabel) => {
             const active = selectedCategories.includes(catLabel);
+
             return (
               <li key={catLabel}>
                 <button
@@ -542,6 +597,7 @@ const scrollSlider = (ref, direction) => {
                     setSelectedCategories((prev) =>
                       prev.includes(catLabel) ? [] : [catLabel],
                     );
+
                     setCurrentPage(1);
                   }}
                   className={`text-left transition cursor-pointer ${
@@ -562,6 +618,7 @@ const scrollSlider = (ref, direction) => {
       <SidebarFilterSection title="Brands">
         {visibleBrands.map((bName) => {
           const checked = selectedBrands.includes(bName);
+
           return (
             <button
               key={bName}
@@ -573,12 +630,14 @@ const scrollSlider = (ref, direction) => {
               className="flex w-full items-center gap-2 text-left text-gray-600 hover:text-gray-900 cursor-pointer"
             >
               <CheckboxTick checked={checked} />
+
               <span className={checked ? "font-medium text-gray-900" : ""}>
                 {bName}
               </span>
             </button>
           );
         })}
+
         {allBrandNames.length > 6 && (
           <button
             type="button"
@@ -594,6 +653,7 @@ const scrollSlider = (ref, direction) => {
       <SidebarFilterSection title="Pet Type">
         {["Dog", "Cat", "Bird", "Small Pet"].map((petOpt) => {
           const checked = selectedPets.includes(petOpt);
+
           return (
             <button
               key={petOpt}
@@ -605,6 +665,7 @@ const scrollSlider = (ref, direction) => {
               className="flex w-full items-center gap-2 text-left text-gray-600 hover:text-gray-900 cursor-pointer"
             >
               <CheckboxTick checked={checked} />
+
               <span className={checked ? "font-medium text-gray-900" : ""}>
                 {petOpt}
               </span>
@@ -617,6 +678,7 @@ const scrollSlider = (ref, direction) => {
       <SidebarFilterSection title="Lifestage">
         {LIFESTAGE_OPTIONS.map((stage) => {
           const checked = selectedLifestages.includes(stage);
+
           return (
             <button
               key={stage}
@@ -628,6 +690,7 @@ const scrollSlider = (ref, direction) => {
               className="flex w-full items-center gap-2 text-left text-gray-600 hover:text-gray-900 cursor-pointer"
             >
               <CheckboxTick checked={checked} />
+
               <span className={checked ? "font-medium text-gray-900" : ""}>
                 {stage}
               </span>
@@ -640,6 +703,7 @@ const scrollSlider = (ref, direction) => {
       <SidebarFilterSection title="Flavour" defaultOpen={false}>
         {allFlavourNames.map((flav) => {
           const checked = selectedFlavours.includes(flav);
+
           return (
             <button
               key={flav}
@@ -661,6 +725,7 @@ const scrollSlider = (ref, direction) => {
       <SidebarFilterSection title="Dietary" defaultOpen={false}>
         {DIETARY_OPTIONS.map((diet) => {
           const checked = selectedDietary.includes(diet);
+
           return (
             <button
               key={diet}
@@ -682,6 +747,7 @@ const scrollSlider = (ref, direction) => {
       <SidebarFilterSection title="Size" defaultOpen={false}>
         {visibleSizes.map((sz) => {
           const checked = selectedSizes.includes(sz);
+
           return (
             <button
               key={sz}
@@ -697,6 +763,7 @@ const scrollSlider = (ref, direction) => {
             </button>
           );
         })}
+
         {allSizeNames.length > 6 && (
           <button
             type="button"
@@ -712,6 +779,7 @@ const scrollSlider = (ref, direction) => {
       <SidebarFilterSection title="Price">
         {PRICE_OPTIONS.map((opt) => {
           const checked = selectedPrices.includes(opt.value);
+
           return (
             <button
               key={opt.value}
@@ -723,6 +791,7 @@ const scrollSlider = (ref, direction) => {
               className="flex w-full items-center gap-2 text-left text-gray-600 hover:text-gray-900 cursor-pointer"
             >
               <CheckboxTick checked={checked} />
+
               <span className={checked ? "font-medium text-gray-900" : ""}>
                 {opt.label}
               </span>
@@ -735,6 +804,7 @@ const scrollSlider = (ref, direction) => {
       <SidebarFilterSection title="Customer Rating">
         {RATING_OPTIONS.map((stars) => {
           const checked = selectedRatings.includes(stars);
+
           return (
             <button
               key={stars}
@@ -775,12 +845,13 @@ const scrollSlider = (ref, direction) => {
         <Multibanner title={title} subtitle={breadcrumb} />
       </div>
 
-      {/* Top Strip: Variant "category" shows circular Pet avatars; Default ("pet") shows Category cards + Popular Brands */}
+      {/* Top Strip */}
       {variant === "category" ? (
         <section className="w-full px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 my-4">
           <div className="flex items-center gap-4 sm:gap-6 overflow-x-auto pb-2 scrollbar-hide">
             {PET_AVATARS.map((item) => {
               const active = selectedPets.includes(item.name);
+
               return (
                 <button
                   key={item.name}
@@ -789,6 +860,7 @@ const scrollSlider = (ref, direction) => {
                     setSelectedPets((prev) =>
                       prev.includes(item.name) ? [] : [item.name],
                     );
+
                     setCurrentPage(1);
                   }}
                   className="group flex shrink-0 flex-col items-center gap-2 cursor-pointer"
@@ -806,6 +878,7 @@ const scrollSlider = (ref, direction) => {
                       className="h-full w-full object-cover"
                     />
                   </div>
+
                   <span
                     className={`text-xs font-medium ${
                       active ? "text-primary font-bold" : "text-gray-700"
@@ -823,132 +896,94 @@ const scrollSlider = (ref, direction) => {
           {/* Category Strip */}
           <section className="w-full px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 my-3 sm:my-4">
             <div className="relative">
-  <button
-    type="button"
-    onClick={() => scrollSlider(categorySliderRef, -1)}
-    className="absolute left-0 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white shadow-md p-2"
-  >
-    <img src={left.src} alt="Previous" className="h-5 w-5" />
-  </button>
+              <div
+                ref={categorySliderRef}
+                className="flex items-center gap-3 overflow-x-auto px-1 pb-2 scrollbar-hide scroll-smooth"
+              >
+                {SHOP_CATEGORIES.map((cat) => {
+                  const categorySlug = cat.id
+                    .toLowerCase()
+                    .replace(/&/g, "")
+                    .trim()
+                    .replace(/\s+/g, "-");
 
-  <div
-    ref={categorySliderRef}
-    className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-hide scroll-smooth"
-  >
-    {SHOP_CATEGORIES.map((cat) => {
-      const active = selectedCategories.includes(cat.id);
+                  return (
+                    <Link
+                      key={cat.id}
+                      href={`/category/${categorySlug}`}
+                      className="group flex w-[124px] shrink-0 snap-center flex-col items-center gap-1.5 cursor-pointer"
+                    >
+                      <div className="h-[124px] w-[124px] overflow-hidden rounded-xl border-2 border-transparent bg-fifth p-1 transition group-hover:border-primary/50">
+                        <img
+                          src={cat.image.src}
+                          alt={cat.label}
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
 
-      return (
-        <button
-          key={cat.id}
-          type="button"
-          onClick={() => {
-            setSelectedCategories((prev) =>
-              prev.includes(cat.id) ? [] : [cat.id],
-            );
-            setCurrentPage(1);
-          }}
-          className="group flex w-full shrink-0 snap-center flex-col items-center gap-1.5 cursor-pointer sm:w-[110px]"
-        >
-          <div
-            className={`h-[104px] w-[104px] overflow-hidden rounded-xl border-2 bg-fifth p-1 transition ${
-              active
-                ? "border-primary shadow-sm"
-                : "border-transparent group-hover:border-primary/50"
-            }`}
-          >
-            <img
-              src={cat.image.src}
-              alt={cat.label}
-              className="h-full w-full object-contain"
-            />
-          </div>
+                      <span className="text-center text-xs font-medium leading-tight text-gray-700">
+                        {cat.label}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
 
-          <span
-            className={`text-center text-xs font-medium leading-tight ${
-              active ? "text-primary font-bold" : "text-gray-700"
-            }`}
-          >
-            {cat.label}
-          </span>
-        </button>
-      );
-    })}
-  </div>
-
-  <button
-    type="button"
-    onClick={() => scrollSlider(categorySliderRef, 1)}
-    className="absolute right-0 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white shadow-md p-2"
-  >
-    <img
-      src={left.src}
-      alt="Next"
-      className="h-5 w-5 rotate-180"
-    />
-  </button>
-</div>
+              <button
+                type="button"
+                onClick={() => scrollSlider(categorySliderRef, 1)}
+                className="absolute right-0 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white shadow-md p-2"
+                aria-label="Next categories"
+              >
+                <img
+                  src={left.src}
+                  alt="Next"
+                  className="h-5 w-5 rotate-180"
+                />
+              </button>
+            </div>
           </section>
 
           {/* Popular Brands Strip */}
-         <div className="relative">
-  <button
-    type="button"
-    onClick={() => scrollSlider(brandSliderRef, -1)}
-    className="absolute left-0 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white shadow-md p-2"
-  >
-    <img src={left.src} alt="Previous" className="h-5 w-5" />
-  </button>
+          <section className="w-full px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 my-3 sm:my-4">
+            <div className="relative">
+              <div
+                ref={brandSliderRef}
+                className="flex items-center gap-3 overflow-x-auto px-1 pb-2 scrollbar-hide scroll-smooth"
+              >
+                {POPULAR_BRANDS.map((b) => (
+                  <Link
+                    key={b.slug}
+                    href={`/brands/${b.slug}`}
+                    className="group flex h-[124px] w-[124px] shrink-0 snap-center items-center justify-center overflow-hidden rounded-xl border-2 border-transparent bg-fifth p-2 transition hover:border-primary/50 cursor-pointer"
+                  >
+                    <img
+                      src={b.image.src}
+                      alt={b.name}
+                      className="h-full w-full object-contain"
+                    />
+                  </Link>
+                ))}
+              </div>
 
-  <div
-    ref={brandSliderRef}
-    className="grid grid-flow-col auto-cols-[100%] sm:auto-cols-[calc((100%-12px)/2)] md:auto-cols-[calc((100%-36px)/4)] lg:auto-cols-[calc((100%-84px)/8)] grid-rows-1 gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory scrollbar-hide"
-  >
-    {POPULAR_BRANDS.map((b) => {
-      const active = selectedBrands.includes(b.name);
-
-      return (
-        <button
-          key={b.slug}
-          type="button"
-          onClick={() => {
-            setSelectedBrands((prev) =>
-              prev.includes(b.name) ? [] : [b.name],
-            );
-            setCurrentPage(1);
-          }}
-          className={`flex h-16 w-full snap-center items-center justify-center rounded-xl border bg-white p-2.5 transition cursor-pointer ${
-            active
-              ? "border-primary bg-fifth/50 shadow-xs"
-              : "border-gray-100 hover:border-primary/60"
-          }`}
-        >
-          <img
-            src={b.image.src}
-            alt={b.name}
-            className="max-h-10 w-auto max-w-full object-contain"
-          />
-        </button>
-      );
-    })}
-  </div>
-
-  <button
-    type="button"
-    onClick={() => scrollSlider(brandSliderRef, 1)}
-    className="absolute right-0 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white shadow-md p-2"
-  >
-    <img
-      src={left.src}
-      alt="Next"
-      className="h-5 w-5 rotate-180"
-    />
-  </button>
-</div>
+              <button
+                type="button"
+                onClick={() => scrollSlider(brandSliderRef, 1)}
+                className="absolute right-0 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white shadow-md p-2"
+                aria-label="Next brands"
+              >
+                <img
+                  src={left.src}
+                  alt="Next"
+                  className="h-5 w-5 rotate-180"
+                />
+              </button>
+            </div>
+          </section>
         </>
       )}
 
-      {/* Main 2-Column Shop Layout */}
+      {/* Main Shop Layout */}
       <section className="w-full flex-1 px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 py-4 sm:py-6">
         {/* Mobile Filter Trigger */}
         <div className="mb-4 flex items-center justify-between gap-3 lg:hidden">
@@ -957,7 +992,10 @@ const scrollSlider = (ref, direction) => {
             onClick={() => setMobileFiltersOpen((prev) => !prev)}
             className="inline-flex items-center gap-2 rounded-lg border border-primary bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 cursor-pointer"
           >
-            <span>{mobileFiltersOpen ? "Hide Filters" : "Filter Products"}</span>
+            <span>
+              {mobileFiltersOpen ? "Hide Filters" : "Filter Products"}
+            </span>
+
             {activeFilterCount > 0 && (
               <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
                 {activeFilterCount}
@@ -985,12 +1023,13 @@ const scrollSlider = (ref, direction) => {
 
           {/* Right Main Content */}
           <div className="w-full min-w-0 flex-1">
-            {/* Found What You Are Looking For / Recommended Strip */}
+            {/* Recommended Strip */}
             <div className="mb-6 rounded-2xl bg-fifth p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm sm:text-base font-bold text-fourth">
                   Found what you are looking for?
                 </h2>
+
                 <Link
                   href="/brands/pethut"
                   className="text-xs font-semibold text-primary hover:underline"
@@ -1056,7 +1095,7 @@ const scrollSlider = (ref, direction) => {
                 )}
               </div>
 
-              {/* Sort Dropdown (Screenshot Card Style) */}
+              {/* Sort Dropdown */}
               <div className="relative">
                 <button
                   type="button"
@@ -1067,6 +1106,7 @@ const scrollSlider = (ref, direction) => {
                     {SORT_OPTIONS.find((o) => o.value === sortBy)?.label ||
                       "Featured"}
                   </span>
+
                   <span className="text-[10px] text-gray-500">▼</span>
                 </button>
 
@@ -1092,12 +1132,13 @@ const scrollSlider = (ref, direction) => {
               </div>
             </div>
 
-            {/* 4-Column Product Grid */}
+            {/* Product Grid */}
             {paginatedProducts.length === 0 ? (
               <div className="rounded-2xl border border-gray-100 py-14 px-4 text-center">
                 <p className="text-sm sm:text-base font-medium text-gray-700">
                   No products match your selected filters.
                 </p>
+
                 <button
                   type="button"
                   onClick={resetAllFilters}
@@ -1107,7 +1148,7 @@ const scrollSlider = (ref, direction) => {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
+              <div className="mx-auto grid w-full max-w-[420px] grid-cols-1 justify-items-center gap-4 sm:mx-0 sm:max-w-none sm:grid-cols-2 sm:justify-items-stretch md:grid-cols-3 xl:grid-cols-4 sm:gap-4">
                 {paginatedProducts.map((product) => (
                   <div key={product.id} className="w-full min-w-0">
                     <Cart

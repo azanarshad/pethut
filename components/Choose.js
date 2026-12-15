@@ -5,6 +5,8 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import DogDropdown from "./DogDropdown";
+import PetDropdown from "./PetDropdown";
+
 import DropDown from "../assets/Dropdown.png";
 import barkwall from "../assets/barkwell.png";
 import pc from "../assets/pc.png";
@@ -22,14 +24,49 @@ import hutchandhomes from "../assets/hutchandhomes.png";
 
 export const individualBrands = [
   { name: "PetHut", slug: "pethut", image: pethut, href: "/brands/pethut" },
-  { name: "Paws & Play", slug: "paws-and-play", image: pawsandplay, href: "/brands/paws-and-play" },
-  { name: "Barkwell", slug: "barkwell", image: barkwall, href: "/brands/barkwell" },
+  {
+    name: "Paws & Play",
+    slug: "paws-and-play",
+    image: pawsandplay,
+    href: "/brands/paws-and-play",
+  },
+  {
+    name: "Barkwell",
+    slug: "barkwell",
+    image: barkwall,
+    href: "/brands/barkwell",
+  },
   { name: "PC", slug: "pc", image: pc, href: "/brands/pc" },
-  { name: "PawNest", slug: "pawnest", image: pawsnestbrand, href: "/brands/pawnest" },
-  { name: "Weikfield", slug: "weikfield", image: weikfield, href: "/brands/weikfield" },
-  { name: "Vivaria", slug: "vivaria", image: vivaria, href: "/brands/vivaria" },
-  { name: "Vetkind", slug: "vetkind", image: vetkind, href: "/brands/vetkind" },
-  { name: "Hutch & Homes", slug: "hutch-and-homes", image: hutchandhomes, href: "/brands/hutch-and-homes" },
+  {
+    name: "PawNest",
+    slug: "pawnest",
+    image: pawsnestbrand,
+    href: "/brands/pawnest",
+  },
+  {
+    name: "Weikfield",
+    slug: "weikfield",
+    image: weikfield,
+    href: "/brands/weikfield",
+  },
+  {
+    name: "Vivaria",
+    slug: "vivaria",
+    image: vivaria,
+    href: "/brands/vivaria",
+  },
+  {
+    name: "Vetkind",
+    slug: "vetkind",
+    image: vetkind,
+    href: "/brands/vetkind",
+  },
+  {
+    name: "Hutch & Homes",
+    slug: "hutch-and-homes",
+    image: hutchandhomes,
+    href: "/brands/hutch-and-homes",
+  },
 ];
 
 export default function Choose({ insideMobileMenu = false }) {
@@ -38,12 +75,16 @@ export default function Choose({ insideMobileMenu = false }) {
 
   const menuItems = [
     { name: "Dog", href: "/dog", dropdownKey: "dog" },
-    { name: "Cat", href: "/cat" },
-    { name: "Small Pet", href: "/small-pet" },
-    { name: "Bird", href: "/bird" },
+    { name: "Cat", href: "/cat", dropdownKey: "cat" },
+    { name: "Small Pet", href: "/small-pet", dropdownKey: "small-pet" },
+    { name: "Bird", href: "/bird", dropdownKey: "bird" },
     { name: "Brands", href: "/brands", dropdownKey: "brands" },
     { name: "Promo Codes", href: "/promo-codes", dropdownKey: "promo" },
-    { name: "The Hut Journals", href: "/hut-journals", dropdownKey: "journal" },
+    {
+      name: "The Hut Journals",
+      href: "/hut-journals",
+      dropdownKey: "journal",
+    },
   ];
 
   // Original outside-click functionality
@@ -136,10 +177,40 @@ export default function Choose({ insideMobileMenu = false }) {
         </div>
       </nav>
 
-      {/* Original Dog Dropdown Panel */}
+      {/* Dog Dropdown */}
       {activeDropdown === "dog" && (
         <div className="mt-2 z-50 w-full">
           <DogDropdown onClose={() => setActiveDropdown(null)} />
+        </div>
+      )}
+
+      {/* Cat Dropdown */}
+      {activeDropdown === "cat" && (
+        <div className="mt-2 z-50 w-full">
+          <PetDropdown
+            pet="Cat"
+            onClose={() => setActiveDropdown(null)}
+          />
+        </div>
+      )}
+
+      {/* Small Pet Dropdown */}
+      {activeDropdown === "small-pet" && (
+        <div className="mt-2 z-50 w-full">
+          <PetDropdown
+            pet="Small Pet"
+            onClose={() => setActiveDropdown(null)}
+          />
+        </div>
+      )}
+
+      {/* Bird Dropdown */}
+      {activeDropdown === "bird" && (
+        <div className="mt-2 z-50 w-full">
+          <PetDropdown
+            pet="Bird"
+            onClose={() => setActiveDropdown(null)}
+          />
         </div>
       )}
 

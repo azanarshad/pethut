@@ -1,10 +1,10 @@
 import React from 'react'
-import Cat from '../Cat'
+import TrackOrder from '../TrackOrder'
 
 export default function page() {
   return (
     <div>
-       <Cat/>
+       <TrackOrder/>
     </div>
   )
 }

@@ -27,6 +27,7 @@ export default function BestSeller() {
   return (
     <div>
       {/* Heading */}
+      <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
       <Heading
         headingImage={BeatSeller}
         subtitle="Fresh off the shelf, loved by thousands of UK pets."
@@ -34,6 +35,7 @@ export default function BestSeller() {
         rightImage={left}
         scrollRef={productsRef}
       />
+      </div>
 
       {/* Products Background Box */}
       <div className="w-full px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24 my-6 md:my-8">

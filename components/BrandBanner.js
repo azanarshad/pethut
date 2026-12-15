@@ -151,7 +151,7 @@ export default function BrandBanner({ brand }) {
 
       {/* Brand Categories */}
       <section className="w-full max-w-[1320px] mx-auto my-8">
-        <div>
+        <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
           <Heading
             headingImage={CategoryH}
             leftImage={right}
@@ -204,7 +204,7 @@ export default function BrandBanner({ brand }) {
 
       {/* Featured Products */}
       <section>
-        <div>
+        <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
           <Heading
             headingImage={Feature}
             leftImage={right}

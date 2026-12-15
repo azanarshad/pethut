@@ -25,12 +25,14 @@ export default function Pause() {
 
   return (
     <div>
-      <Heading
-        headingImage={Group90.src}
-        leftImage={right}
-        rightImage={left.src}
-        scrollRef={productsRef}
-      />
+      <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
+        <Heading
+          headingImage={Group90.src}
+          leftImage={right}
+          rightImage={left.src}
+          scrollRef={productsRef}
+        />
+      </div>
 
       <div className="w-full px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24 my-6 md:my-8">
         <div className="bg-primary rounded-md p-4">

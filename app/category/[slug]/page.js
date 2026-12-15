@@ -1,10 +1,11 @@
+
+import Category from '@/app/Category'
 import React from 'react'
-import Bird from '../Bird'
 
 export default function page() {
   return (
     <div>
-       <Bird/>
+        <Category/>
     </div>
   )
 }
