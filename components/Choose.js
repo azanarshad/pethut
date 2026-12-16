@@ -82,7 +82,7 @@ export default function Choose({ insideMobileMenu = false }) {
     { name: "Promo Codes", href: "/promo-codes", dropdownKey: "promo" },
     {
       name: "The Hut Journals",
-      href: "/hut-journals",
+      href: "/blog-page",
       dropdownKey: "journal",
     },
   ];

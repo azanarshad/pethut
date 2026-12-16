@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState } from "react";
@@ -71,14 +72,15 @@ const SOCIAL_LINKS = [
 const linkColumns = [
   {
     title: "Shop",
+    href: "/shop",
     links: [
-      { label: "Dog", href: "/dog" },
-      { label: "Cat", href: "/cat" },
-      { label: "Small pet", href: "/small-pet" },
-      { label: "Fish", href: "/shop/fish" },
-      { label: "Reptile", href: "/shop/reptile" },
+      { label: "Dog", href: "/blog-page" },
+      { label: "Cat", href: "/blog-page" },
+      { label: "Small pet", href: "/blog-page" },
+      { label: "Fish", href: "/blog-page" },
+      { label: "Reptile", href: "/blog-page" },
       { label: "All Brands", href: "/brands" },
-      { label: "Deals", href: "/shop/deals" },
+      { label: "Deals", href: "/deals" },
     ],
   },
   {
@@ -154,7 +156,7 @@ export default function Footer() {
 
   return (
     <footer className="w-full bg-primary">
-      {/* Email signup card (white top half, primary bottom half) */}
+      {/* Email signup card */}
       <div
         className="px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24"
         style={{
@@ -164,7 +166,6 @@ export default function Footer() {
         <div className="relative flex min-h-[200px] w-full items-stretch justify-between overflow-hidden rounded-2xl bg-fifth shadow-sm sm:min-h-[220px] md:min-h-[240px]">
           {/* Left content */}
           <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 px-5 py-6 sm:px-8 sm:py-8 md:px-10">
-            {/* Bold text + Png3 (paw icon) */}
             <div className="flex items-center gap-1.5">
               <img
                 src={BoldText.src}
@@ -184,7 +185,6 @@ export default function Footer() {
               className="h-auto w-full max-w-[300px] object-contain sm:max-w-[380px] md:max-w-[440px]"
             />
 
-            {/* Email input + button */}
             <form
               onSubmit={handleSubscribe}
               className="mt-1 flex w-full max-w-[420px] items-center rounded-full bg-white p-1"
@@ -229,7 +229,6 @@ export default function Footer() {
 
       {/* Footer main */}
       <div className="relative px-4 pb-6 pt-10 text-white sm:px-6 md:px-12 lg:px-20 xl:px-24">
-        {/* Bottom-right decorative paws */}
         <img
           src={SidePaws.src}
           alt=""
@@ -255,7 +254,6 @@ export default function Footer() {
               Follow us on:
             </p>
 
-            {/* Individual clickable social logos */}
             <div className="mt-2.5 flex items-center gap-2.5">
               {SOCIAL_LINKS.map((social) => (
                 <a
@@ -276,7 +274,19 @@ export default function Footer() {
           <div className="grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-4 sm:gap-x-10 lg:gap-x-12">
             {linkColumns.map((col) => (
               <div key={col.title}>
-                <h4 className="text-sm font-bold sm:text-base">{col.title}</h4>
+                {col.href ? (
+                  <Link
+                    href={col.href}
+                    className="inline-block text-sm font-bold transition-opacity hover:opacity-80 sm:text-base"
+                  >
+                    {col.title}
+                  </Link>
+                ) : (
+                  <h4 className="text-sm font-bold sm:text-base">
+                    {col.title}
+                  </h4>
+                )}
+
                 <ul className="mt-3 flex flex-col gap-2.5">
                   {col.links.map((link) => (
                     <li key={link.label}>

@@ -1,10 +1,10 @@
+import BlogDeatilPage from '@/app/BlogDeatilPage'
 import React from 'react'
-import HutJournals from '../HutJournals'
 
 export default function page() {
   return (
     <div>
-       <HutJournals/>
+        <BlogDeatilPage/>
     </div>
   )
 }

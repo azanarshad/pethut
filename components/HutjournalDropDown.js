@@ -14,7 +14,7 @@ export const defaultHutJournals = [
       "Everything you need to know before bringing a furry friend home",
     date: "May 20, 2026",
     image: girl,
-    href: "/hut-journals",
+    href: "/blog-page",
   },
   {
     id: 2,
@@ -24,7 +24,7 @@ export const defaultHutJournals = [
       "Small-space dog breeds perfect for comfortable apartment living.",
     date: "May 20, 2026",
     image: kapil,
-    href: "/hut-journals",
+    href: "/blog-page",
   },
   {
     id: 3,
@@ -34,7 +34,7 @@ export const defaultHutJournals = [
       "Everything you need to know before bringing a furry friend home",
     date: "May 20, 2026",
     image: girl,
-    href: "/hut-journals",
+    href: "/blog-page",
   },
   {
     id: 4,
@@ -44,7 +44,7 @@ export const defaultHutJournals = [
       "Small-space dog breeds perfect for comfortable apartment living.",
     date: "May 20, 2026",
     image: kapil,
-    href: "/hut-journals",
+    href: "/blog-page",
   },
   {
     id: 5,
@@ -54,7 +54,7 @@ export const defaultHutJournals = [
       "Everything you need to know before bringing a furry friend home",
     date: "May 20, 2026",
     image: girl,
-    href: "/hut-journals",
+    href: "/blog-page",
   },
   {
     id: 6,
@@ -64,7 +64,7 @@ export const defaultHutJournals = [
       "Small-space dog breeds perfect for comfortable apartment living.",
     date: "May 20, 2026",
     image: kapil,
-    href: "/hut-journals",
+    href: "/blog-page",
   },
   {
     id: 7,
@@ -74,7 +74,7 @@ export const defaultHutJournals = [
       "Everything you need to know before bringing a furry friend home",
     date: "May 20, 2026",
     image: girl,
-    href: "/hut-journals",
+    href: "/blog-page",
   },
   {
     id: 8,
@@ -84,7 +84,7 @@ export const defaultHutJournals = [
       "Small-space dog breeds perfect for comfortable apartment living.",
     date: "May 20, 2026",
     image: kapil,
-    href: "/hut-journals",
+    href: "/blog-page",
   },
   {
     id: 9,
@@ -94,7 +94,7 @@ export const defaultHutJournals = [
       "Everything you need to know before bringing a furry friend home",
     date: "May 20, 2026",
     image: girl,
-    href: "/hut-journals",
+    href: "/blog-page",
   },
   {
     id: 10,
@@ -104,7 +104,7 @@ export const defaultHutJournals = [
       "Small-space dog breeds perfect for comfortable apartment living.",
     date: "May 20, 2026",
     image: kapil,
-    href: "/hut-journals",
+    href: "/blog-page",
   },
 ];
 

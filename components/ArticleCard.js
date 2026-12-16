@@ -8,7 +8,7 @@ export default function ArticleCard({
   title,
   description,
   actionText = "Read more",
-  actionHref = "/hut-journals",
+  actionHref = "/blog-page",
   onActionClick,
   className = "",
 }) {
