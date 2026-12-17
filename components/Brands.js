@@ -1,6 +1,7 @@
+
 "use client";
-import { products } from "../app/Data/Products.js";
-import React, { useRef, useState } from "react";
+
+import React, { useEffect, useRef, useState } from "react";
 import brands from "../assets/Brands.png";
 import YellowCart from "./YellowCart";
 import Cart from "./Cart";
@@ -35,12 +36,56 @@ const FEATURED_BRAND_LOGOS = [
 ];
 
 function Brands() {
-  const foodProducts = products.filter(
-    (product) => product.category === "Foods & Treats",
-  );
-
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [showDrawer, setShowDrawer] = useState(false);
+
+  // Fetch products from MongoDB
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+
+        const response = await fetch("/api/products/get", {
+          signal: controller.signal,
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Products could not be loaded.");
+        }
+
+        setProducts(data.products || []);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Products fetch error:", error);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchProducts();
+
+    return () => controller.abort();
+  }, []);
+
+  // Only food products
+  const foodProducts = products.filter((product) => {
+    const category = (product.category || "").toLowerCase().trim();
+
+    return (
+      category === "foods & treats" ||
+      category === "food and treats" ||
+      category === "food & treats"
+    );
+  });
 
   const handleAddToCart = (product) => {
     setSelectedProduct(product);
@@ -56,9 +101,9 @@ function Brands() {
     const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 10;
 
     if (atEnd) {
-      el.scrollTo({ left: 0, behavior: "smooth" }); // end pe pohanch ke wapas shuru
+      el.scrollTo({ left: 0, behavior: "smooth" });
     } else {
-      el.scrollBy({ left: 460, behavior: "smooth" }); // approx 2 carts
+      el.scrollBy({ left: 460, behavior: "smooth" });
     }
   };
 
@@ -72,13 +117,14 @@ function Brands() {
             src={brands.src}
             alt="UK brands we love"
           />
+
           <p className="mt-3 max-w-xl text-xs text-third sm:text-sm md:max-w-2xl">
             Small, independent, and household names. Every brand on PetHut is
             vetted for quality before it joins the shelf.
           </p>
         </div>
 
-        {/* Brand logos: 4 top row + 4 bottom row */}
+        {/* Brand logos */}
         <div className="mx-auto mt-8 grid max-w-5xl grid-cols-2 items-center justify-items-center gap-x-8 gap-y-8 sm:grid-cols-4 sm:gap-x-10 md:mt-10 md:gap-x-14 md:gap-y-10 lg:gap-x-16">
           {FEATURED_BRAND_LOGOS.map((item) => (
             <Link
@@ -96,9 +142,9 @@ function Brands() {
         </div>
       </section>
 
-      <div className="w-full px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 my-6 md:my-8">
+      {/* Products section */}
+      <div className="my-6 w-full px-4 sm:px-6 md:my-8 md:px-12 lg:px-20 xl:px-24">
         <div className="relative w-full overflow-hidden rounded-2xl bg-primary">
-          {/* Horizontal scroll area */}
           <div
             ref={scrollRef}
             className="flex items-stretch gap-3 overflow-x-auto scroll-smooth px-3 py-3 sm:px-4 sm:py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -117,21 +163,30 @@ unnecessary clutter.`}
               />
             </div>
 
-            {foodProducts.map((product) => (
-              <div key={product.id} className="w-[220px] shrink-0">
-                <Cart
-                  id={product.id}
-                  name={product.name}
-                  brand={product.brand}
-                  price={product.price}
-                  oldPrice={product.oldPrice}
-                  rating={product.rating}
-                  category="Food and treats"
-                  image={product.images?.[0]}
-                  onAddToCart={() => handleAddToCart(product)}
-                />
+            {loading ? (
+              <div className="flex w-[220px] shrink-0 items-center justify-center text-sm">
+                Loading products...
               </div>
-            ))}
+            ) : (
+              foodProducts.map((product) => (
+                <div
+                  key={product._id}
+                  className="w-[220px] shrink-0"
+                >
+                  <Cart
+                    id={product._id}
+                    name={product.name}
+                    brand={product.brand}
+                    price={product.price}
+                    oldPrice={product.oldPrice}
+                    rating={product.rating}
+                    category="Food and treats"
+                    image={product.images?.[0]}
+                    onAddToCart={() => handleAddToCart(product)}
+                  />
+                </div>
+              ))
+            )}
           </div>
 
           {/* Arrow button */}
@@ -144,31 +199,28 @@ unnecessary clutter.`}
             <img
               src={arrow.src}
               alt=""
-              className="h-full w-full object-contain "
+              className="h-full w-full object-contain"
             />
           </button>
         </div>
       </div>
 
+      {/* Pet Moms Banner */}
       <div className="my-6 w-full px-4 sm:px-6 md:my-8 md:px-12 lg:px-20 xl:px-24">
         <div className="relative flex h-[110px] w-full items-stretch justify-center overflow-hidden rounded-2xl bg-fifth sm:h-[130px] md:h-[150px] lg:h-[180px]">
-          {/* Left pattern: full height of box */}
           <img
             src={RightPink.src}
             alt=""
             className="pointer-events-none absolute left-0 top-0 h-full w-auto max-w-[22%] object-cover object-left"
           />
 
-          {/* Right pattern: full height of box */}
           <img
             src={LeftPink.src}
             alt=""
             className="pointer-events-none absolute right-0 top-0 h-full w-auto max-w-[22%] object-cover object-right"
           />
 
-          {/* Content group (centered) */}
           <div className="relative z-10 flex h-full items-stretch gap-3 sm:gap-6 md:gap-10 lg:gap-14">
-            {/* Woman + cat: touches top and bottom, no padding */}
             <div className="h-full shrink-0">
               <img
                 src={PetMoms.src}
@@ -177,7 +229,6 @@ unnecessary clutter.`}
               />
             </div>
 
-            {/* Text */}
             <div className="flex flex-col items-start justify-center">
               <img
                 src={Thebestgiftsforpetmoms.src}
@@ -199,6 +250,8 @@ unnecessary clutter.`}
           </div>
         </div>
       </div>
+
+      {/* Add to Cart Drawer */}
       {showDrawer && selectedProduct && (
         <AddedToCartDrawer
           product={selectedProduct}

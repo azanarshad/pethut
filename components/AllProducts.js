@@ -3,7 +3,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Cart from "./Cart";
-import { products } from "../app/Data/Products.js";
 import v from "../assets/I-1186.png";
 import l from "../assets/LogoPaw.png";
 import b from "../assets/I-239.png";
@@ -13,6 +12,7 @@ const ITEMS_PER_PAGE = 20;
 
 const LIFESTAGE_OPTIONS = ["Puppy", "Adult", "Senior"];
 const CATEGORY_OPTIONS = ["Food", "Grooming", "Toys & Play"];
+
 const PRICE_OPTIONS = [
   { value: "under-10", label: "Less than £10" },
   { value: "10-20", label: "£10 to £20" },
@@ -22,7 +22,9 @@ const PRICE_OPTIONS = [
   { value: "75-100", label: "£75 to £100" },
   { value: "above-100", label: "Above £100" },
 ];
+
 const RATING_OPTIONS = [4, 3, 2, 1];
+
 const SORT_OPTIONS = [
   { value: "featured", label: "Featured" },
   { value: "price-low", label: "Price: Low to High" },
@@ -32,12 +34,15 @@ const SORT_OPTIONS = [
 
 const parsePrice = (price) => {
   if (typeof price === "number") return price;
+
   const parsed = Number(String(price ?? "").replace(/[^0-9.-]/g, ""));
+
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
 const matchesText = (value, filter) => {
   if (!filter) return true;
+
   return (
     String(value ?? "").trim().toLowerCase() ===
     String(filter).trim().toLowerCase()
@@ -116,18 +121,25 @@ const matchesPriceBuckets = (numericPrice, selectedBuckets) => {
     switch (bucket) {
       case "under-10":
         return numericPrice < 10;
+
       case "10-20":
         return numericPrice >= 10 && numericPrice <= 20;
+
       case "20-30":
         return numericPrice > 20 && numericPrice <= 30;
+
       case "30-40":
         return numericPrice > 30 && numericPrice <= 40;
+
       case "50-75":
         return numericPrice >= 50 && numericPrice <= 75;
+
       case "75-100":
         return numericPrice > 75 && numericPrice <= 100;
+
       case "above-100":
         return numericPrice > 100;
+
       default:
         return true;
     }
@@ -138,6 +150,7 @@ const toggleSelection = (currentList, value) => {
   if (currentList.includes(value)) {
     return currentList.filter((item) => item !== value);
   }
+
   return [...currentList, value];
 };
 
@@ -209,6 +222,7 @@ function FilterDropdown({
   const summaryText = useMemo(() => {
     if (singleSelect) {
       const found = options.find((opt) => opt.value === selectedValues);
+
       return found ? found.label : allLabel;
     }
 
@@ -282,7 +296,12 @@ function FilterDropdown({
                 className="flex w-full items-center gap-2.5 text-left text-xs text-gray-700 hover:text-gray-900 cursor-pointer sm:text-[13px]"
               >
                 <CheckboxTick checked={isAllSelected} />
-                <span className={isAllSelected ? "font-medium text-gray-900" : ""}>
+
+                <span
+                  className={
+                    isAllSelected ? "font-medium text-gray-900" : ""
+                  }
+                >
                   {allLabel}
                 </span>
               </button>
@@ -308,10 +327,16 @@ function FilterDropdown({
                   {isRating ? (
                     <span className="inline-flex items-center gap-1.5">
                       <StarRow filledCount={Number(optValue)} />
-                      <span className="sr-only">{optValue} stars and up</span>
+                      <span className="sr-only">
+                        {optValue} stars and up
+                      </span>
                     </span>
                   ) : (
-                    <span className={isChecked ? "font-medium text-gray-900" : ""}>
+                    <span
+                      className={
+                        isChecked ? "font-medium text-gray-900" : ""
+                      }
+                    >
                       {optLabel}
                     </span>
                   )}
@@ -342,6 +367,48 @@ export default function AllProducts({ brand, category, badge, pet }) {
 function AllProductsContent({ brand, category, badge, pet }) {
   const sectionRef = useRef(null);
 
+  // MongoDB products state
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
+
+  // Fetch products from MongoDB API
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        setFetchError("");
+
+        const response = await fetch("/api/products/get", {
+          signal: controller.signal,
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Unable to fetch products.");
+        }
+
+        setProducts(Array.isArray(data.products) ? data.products : []);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Products fetch error:", error);
+          setFetchError(error.message || "Unable to load products.");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchProducts();
+
+    return () => controller.abort();
+  }, []);
+
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [showDrawer, setShowDrawer] = useState(false);
 
@@ -351,9 +418,7 @@ function AllProductsContent({ brand, category, badge, pet }) {
   };
 
   const normalizedProducts = useMemo(() => {
-    const list = Array.isArray(products) ? products : [];
-
-    return list.map((item, idx) => {
+    return products.map((item) => {
       const productImage = item.images?.[0] || item.image || item.img || "";
 
       const imgSrc =
@@ -362,11 +427,12 @@ function AllProductsContent({ brand, category, badge, pet }) {
           : productImage?.src || "";
 
       const numericPrice = parsePrice(item.price);
+
       const numericOldPrice =
         item.oldPrice != null ? parsePrice(item.oldPrice) : null;
 
       return {
-        id: item.id ?? idx + 1,
+        id: item._id || item.id,
         name: item.name || item.title || "Pet Product",
         brand: item.brand || "Paws & Co.",
         category: item.category || "General",
@@ -379,7 +445,10 @@ function AllProductsContent({ brand, category, badge, pet }) {
         rating: Number(item.rating ?? 4.8),
         reviews: Number(item.reviews ?? item.reviewCount ?? 24),
         badge: item.badge || item.tag || "",
-        inStock: item.inStock !== false,
+        inStock:
+          item.stock !== undefined
+            ? Number(item.stock) > 0
+            : item.inStock !== false,
         onSale: Boolean(
           item.onSale ||
             (numericOldPrice !== null && numericOldPrice > numericPrice),
@@ -388,7 +457,7 @@ function AllProductsContent({ brand, category, badge, pet }) {
         raw: item,
       };
     });
-  }, []);
+  }, [products]);
 
   const pageProducts = useMemo(() => {
     return normalizedProducts.filter((product) => {
@@ -458,11 +527,15 @@ function AllProductsContent({ brand, category, badge, pet }) {
   }, []);
 
   const petOptions = useMemo(() => {
-    return Array.from(new Set(pageProducts.map((p) => p.petType).filter(Boolean)));
+    return Array.from(
+      new Set(pageProducts.map((p) => p.petType).filter(Boolean)),
+    );
   }, [pageProducts]);
 
   const brandOptions = useMemo(() => {
-    return Array.from(new Set(pageProducts.map((p) => p.brand).filter(Boolean)));
+    return Array.from(
+      new Set(pageProducts.map((p) => p.brand).filter(Boolean)),
+    );
   }, [pageProducts]);
 
   const categoryOptions = useMemo(() => {
@@ -634,13 +707,16 @@ function AllProductsContent({ brand, category, badge, pet }) {
 
   const paginatedProducts = useMemo(() => {
     const start = (safePage - 1) * ITEMS_PER_PAGE;
+
     return processedProducts.slice(start, start + ITEMS_PER_PAGE);
   }, [processedProducts, safePage]);
 
   const updateQuickFilter = (setter, draftSetter, updater) => {
     setter((prev) => {
       const next = typeof updater === "function" ? updater(prev) : updater;
+
       draftSetter(next);
+
       return next;
     });
 
@@ -1057,7 +1133,19 @@ function AllProductsContent({ brand, category, badge, pet }) {
       )}
 
       {/* Products */}
-      {paginatedProducts.length === 0 ? (
+      {loading ? (
+        <div className="py-14 text-center">
+          <p className="text-sm font-medium text-gray-600">
+            Loading products...
+          </p>
+        </div>
+      ) : fetchError ? (
+        <div className="rounded-2xl border border-red-100 px-4 py-14 text-center">
+          <p className="text-sm font-medium text-red-600">
+            {fetchError}
+          </p>
+        </div>
+      ) : paginatedProducts.length === 0 ? (
         <div className="rounded-2xl border border-gray-100 px-4 py-14 text-center">
           <p className="text-sm font-medium text-gray-700 sm:text-base">
             No products match your selected filters.
@@ -1095,7 +1183,7 @@ function AllProductsContent({ brand, category, badge, pet }) {
       )}
 
       {/* Pagination */}
-      {processedProducts.length > ITEMS_PER_PAGE && (
+      {!loading && !fetchError && processedProducts.length > ITEMS_PER_PAGE && (
         <div className="mt-8 flex flex-wrap items-center justify-center gap-1.5 text-xs sm:justify-end sm:text-sm">
           <button
             type="button"

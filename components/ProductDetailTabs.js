@@ -1,10 +1,9 @@
 
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Vector from "../assets/Vector.png";
 import Box from "../assets/Box.png";
-import { products } from "../app/Data/Products.js";
 import YellowCart from "./YellowCart";
 import Maskdog from "../assets/Maskdog.png";
 import Cart from "./Cart";
@@ -48,48 +47,121 @@ export default function ProductDetailTabs({
   onAddAllToCart,
 }) {
   const [active, setActive] = useState("description");
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [removedProductIds, setRemovedProductIds] = useState([]);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [showDrawer, setShowDrawer] = useState(false);
+
+  const productsRef = useRef(null);
+  const likeRef = useRef(null);
+  const seemRef = useRef(null);
+
+  // MongoDB se products fetch karna
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+
+        const response = await fetch("/api/products/get", {
+          signal: controller.signal,
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Products load nahi ho sake.");
+        }
+
+        const formattedProducts = (result.products || [])
+          .filter((item) => item.isActive !== false)
+          .map((item) => ({
+            ...item,
+            id: String(item._id || item.id),
+            _id: String(item._id || item.id),
+            sellerId: item.sellerId
+              ? String(item.sellerId)
+              : null,
+            images: Array.isArray(item.images) ? item.images : [],
+            price: Number(item.price || 0),
+            oldPrice: Number(item.oldPrice || 0),
+            rating: Number(item.rating || 0),
+            stock: Number(item.stock || 0),
+            badge: item.badge || "",
+          }));
+
+        setProducts(formattedProducts);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Products fetch error:", error);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchProducts();
+
+    return () => controller.abort();
+  }, []);
+
+  // Current product ki MongoDB ID
+  const currentProductId = String(
+    product?._id || product?.id || "",
+  );
 
   // Selected product ka apna details data
   const details = product?.details || {};
-  const productsRef = useRef(null);
 
-  // Related products: same pet aur same category, current product ke baghair
+  // Related products: same pet aur same category
   const pro = product
     ? products
         .filter(
           (item) =>
-            item.id !== product.id &&
+            item.id !== currentProductId &&
             item.pet === product.pet &&
             item.category === product.category,
         )
         .slice(0, 4)
     : [];
 
-  // MORE PRODUCTS
+  // MORE PRODUCTS: same pet aur same brand
   const moreProducts = product
     ? products.filter(
         (item) =>
-          item.id !== product.id &&
+          item.id !== currentProductId &&
           item.pet === product.pet &&
           item.brand === product.brand,
       )
     : [];
 
+  // SEEMS: same pet ke products
   const seemProducts = products.filter(
     (item) =>
       item.pet === product?.pet &&
-      item.id !== product?.id &&
+      item.id !== currentProductId &&
       !removedProductIds.includes(item.id),
   );
 
+  // LIKE: current product ke ilawa products
+  const likeProducts = products.filter(
+    (item) => item.id !== currentProductId,
+  );
+
+  // Product remove karna
   const handleRemoveProduct = (id) => {
-    setRemovedProductIds((prev) => [...prev, id]);
+    setRemovedProductIds((prev) => [...prev, String(id)]);
   };
 
-  const likeProducts = product
-    ? products.filter((item) => item.id !== product.id)
-    : [];
+  // Add to Cart
+  const handleAddToCart = (selectedItem) => {
+    setSelectedProduct(selectedItem);
+    setShowDrawer(true);
+  };
 
   // Description
   const description = {
@@ -119,8 +191,14 @@ export default function ProductDetailTabs({
   const guide = details.guide
     ? [
         { label: "Pet Type:", value: product?.pet || "N/A" },
-        { label: "Pet Size Suitability:", value: details.guide.size || "N/A" },
-        { label: "Pet Age / Life Stage:", value: details.guide.age || "N/A" },
+        {
+          label: "Pet Size Suitability:",
+          value: details.guide.size || "N/A",
+        },
+        {
+          label: "Pet Age / Life Stage:",
+          value: details.guide.age || "N/A",
+        },
         {
           label: "Pet Weight Range (kg):",
           value: details.guide.weight || "N/A",
@@ -147,20 +225,10 @@ export default function ProductDetailTabs({
     delivery,
   };
 
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [showDrawer, setShowDrawer] = useState(false);
-
-  const handleAddToCart = (product) => {
-    setSelectedProduct(product);
-    setShowDrawer(true);
-  };
-
-  // Slider: mobile par one slide per view, desktop par original 220px cards
+  // Slider classes
   const sliderClass =
     "flex w-full min-w-0 snap-x snap-mandatory items-stretch gap-0 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4";
 
-  // Mobile par slide full width, card 220px center mein
-  // Desktop par slide aur card dono 220px
   const cardWrapperClass =
     "flex w-full shrink-0 basis-full snap-center items-center justify-center sm:w-[220px] sm:basis-[220px]";
 
@@ -169,7 +237,6 @@ export default function ProductDetailTabs({
       {/* ===== PRODUCT DETAIL TABS ===== */}
 
       <section className="mb-10 w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
-        {/* Tab buttons */}
         <div
           role="tablist"
           className="flex w-full min-w-0 gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -196,7 +263,6 @@ export default function ProductDetailTabs({
           })}
         </div>
 
-        {/* Tab content */}
         <div
           key={active}
           className="mt-5 w-full min-w-0 max-w-4xl animate-[tabfade_0.25s_ease-out] break-words text-[11px] leading-relaxed text-third sm:text-xs"
@@ -242,7 +308,9 @@ export default function ProductDetailTabs({
               <div className="min-w-0 space-y-3 md:border-l md:border-gray-200 md:pl-8">
                 {data.ingredients.analytical.map((a) => (
                   <p key={a.label}>
-                    <span className="font-bold text-black">{a.label}</span>{" "}
+                    <span className="font-bold text-black">
+                      {a.label}
+                    </span>{" "}
                     {a.value}
                   </p>
                 ))}
@@ -259,7 +327,9 @@ export default function ProductDetailTabs({
                   className="break-words border-b border-gray-200 py-3 first:pt-0 last:border-b-0"
                 >
                   {row.label}{" "}
-                  <span className="font-bold text-black">{row.value}</span>
+                  <span className="font-bold text-black">
+                    {row.value}
+                  </span>
                 </div>
               ))}
             </div>
@@ -289,7 +359,6 @@ export default function ProductDetailTabs({
           )}
         </div>
 
-        {/* Fade animation */}
         <style jsx global>{`
           @keyframes tabfade {
             from {
@@ -309,7 +378,6 @@ export default function ProductDetailTabs({
       <div className="my-6 w-full min-w-0 px-3 sm:my-8 sm:px-6 md:my-10 md:px-10 lg:px-16 xl:px-24">
         <div className="mx-auto flex w-full min-w-0 max-w-full overflow-hidden rounded-2xl bg-primary p-2 sm:rounded-3xl sm:p-3 md:p-4">
           <div className={sliderClass}>
-            {/* Yellow Cart */}
             <div className={cardWrapperClass}>
               <div className="w-[220px] max-w-full">
                 <YellowCart
@@ -322,7 +390,6 @@ export default function ProductDetailTabs({
               </div>
             </div>
 
-            {/* Related Product Cards */}
             {pro.map((relatedProduct) => (
               <div
                 key={relatedProduct.id}
@@ -338,8 +405,10 @@ export default function ProductDetailTabs({
                     rating={relatedProduct.rating}
                     category={relatedProduct.badge}
                     rossicon={relatedProduct.rossicon}
-                    image={product.images?.[0]}
-                    onAddToCart={() => handleAddToCart(product)}
+                    image={relatedProduct.images?.[0]}
+                    onAddToCart={() =>
+                      handleAddToCart(relatedProduct)
+                    }
                   />
                 </div>
               </div>
@@ -351,7 +420,6 @@ export default function ProductDetailTabs({
       {/* ===== MORE PRODUCTS SECTION ===== */}
 
       <div className="w-full min-w-0">
-        {/* Heading: same left-right alignment as cards */}
         <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
           <Heading
             headingImage={more}
@@ -363,23 +431,22 @@ export default function ProductDetailTabs({
           />
         </div>
 
-        {/* Cards */}
         <div className="my-6 w-full min-w-0 px-3 sm:my-8 sm:px-6 md:px-10 lg:px-16 xl:px-24">
           <div className="w-full min-w-0 max-w-full overflow-hidden rounded-md bg-primary p-2 sm:p-3 md:p-4">
             <div ref={productsRef} className={sliderClass}>
-              {moreProducts.map((product) => (
-                <div key={product.id} className={cardWrapperClass}>
+              {moreProducts.map((item) => (
+                <div key={item.id} className={cardWrapperClass}>
                   <div className="w-[220px] max-w-full">
                     <Cart
-                      id={product.id}
-                      name={product.name}
-                      brand={product.brand}
-                      price={product.price}
-                      oldPrice={product.oldPrice}
-                      rating={product.rating}
-                      category="Food and treats"
-                      image={product.images?.[0]}
-                      onAddToCart={() => handleAddToCart(product)}
+                      id={item.id}
+                      name={item.name}
+                      brand={item.brand}
+                      price={item.price}
+                      oldPrice={item.oldPrice}
+                      rating={item.rating}
+                      category={item.badge}
+                      image={item.images?.[0]}
+                      onAddToCart={() => handleAddToCart(item)}
                     />
                   </div>
                 </div>
@@ -396,33 +463,31 @@ export default function ProductDetailTabs({
       {/* ===== LIKE SECTION ===== */}
 
       <div className="w-full min-w-0">
-        {/* Heading: same left-right alignment as cards */}
         <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
           <Heading
             headingImage={Like}
             leftImage={leftarrow}
             rightImage={rightarrow}
-            scrollRef={productsRef}
+            scrollRef={likeRef}
           />
         </div>
 
-        {/* Cards */}
         <div className="my-6 w-full min-w-0 px-3 sm:my-8 sm:px-6 md:px-10 lg:px-16 xl:px-24">
           <div className="w-full min-w-0 max-w-full overflow-hidden rounded-md bg-primary p-2 sm:p-3 md:p-4">
-            <div ref={productsRef} className={sliderClass}>
-              {likeProducts.map((product) => (
-                <div key={product.id} className={cardWrapperClass}>
+            <div ref={likeRef} className={sliderClass}>
+              {likeProducts.map((item) => (
+                <div key={item.id} className={cardWrapperClass}>
                   <div className="w-[220px] max-w-full">
                     <Cart
-                      id={product.id}
-                      name={product.name}
-                      brand={product.brand}
-                      price={product.price}
-                      oldPrice={product.oldPrice}
-                      rating={product.rating}
-                      category="Food and treats"
-                      image={product.images?.[0]}
-                      onAddToCart={() => handleAddToCart(product)}
+                      id={item.id}
+                      name={item.name}
+                      brand={item.brand}
+                      price={item.price}
+                      oldPrice={item.oldPrice}
+                      rating={item.rating}
+                      category={item.badge}
+                      image={item.images?.[0]}
+                      onAddToCart={() => handleAddToCart(item)}
                     />
                   </div>
                 </div>
@@ -435,35 +500,33 @@ export default function ProductDetailTabs({
       {/* ===== SEEMS SECTION ===== */}
 
       <div className="w-full min-w-0">
-        {/* Heading: same left-right alignment as cards */}
         <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
           <Heading
             headingImage={Seems}
             leftImage={leftarrow}
             rightImage={rightarrow}
-            scrollRef={productsRef}
+            scrollRef={seemRef}
           />
         </div>
 
-        {/* Cards */}
         <div className="my-6 w-full min-w-0 px-3 sm:my-8 sm:px-6 md:px-10 lg:px-16 xl:px-24">
           <div className="w-full min-w-0 max-w-full overflow-hidden rounded-md bg-primary p-2 sm:p-3 md:p-4">
-            <div ref={productsRef} className={sliderClass}>
-              {seemProducts.map((product) => (
-                <div key={product.id} className={cardWrapperClass}>
+            <div ref={seemRef} className={sliderClass}>
+              {seemProducts.map((item) => (
+                <div key={item.id} className={cardWrapperClass}>
                   <div className="w-[220px] max-w-full">
                     <Cart
-                      id={product.id}
-                      name={product.name}
-                      brand={product.brand}
-                      price={product.price}
-                      oldPrice={product.oldPrice}
-                      rating={product.rating}
-                      category="Food and treats"
+                      id={item.id}
+                      name={item.name}
+                      brand={item.brand}
+                      price={item.price}
+                      oldPrice={item.oldPrice}
+                      rating={item.rating}
+                      category={item.badge}
                       showCross={true}
                       onRemove={handleRemoveProduct}
-                      image={product.images?.[0]}
-                      onAddToCart={() => handleAddToCart(product)}
+                      image={item.images?.[0]}
+                      onAddToCart={() => handleAddToCart(item)}
                     />
                   </div>
                 </div>

@@ -27,12 +27,70 @@ export default function Navbar() {
   const [cartOpen, setCartOpen] = useState(false);
   const [cartItems, setCartItems] = useState([]);
 
+  // Authentication state
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  // Check login session
+  useEffect(() => {
+    const checkSession = async () => {
+      try {
+        const response = await fetch("/api/auth/me", {
+          method: "GET",
+          cache: "no-store",
+        });
+
+        const data = await response.json();
+
+        setLoggedIn(data.loggedIn === true);
+      } catch (error) {
+        console.error("Session Check Error:", error);
+        setLoggedIn(false);
+      } finally {
+        setAuthLoading(false);
+      }
+    };
+
+    checkSession();
+  }, []);
+
+  // Logout function
+  const handleLogout = async () => {
+    try {
+      setLoggingOut(true);
+
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Logout failed.");
+      }
+
+      setLoggedIn(false);
+      setMenuOpen(false);
+
+      router.push("/");
+      router.refresh();
+    } catch (error) {
+      console.error("Logout Error:", error);
+      alert("Unable to logout. Please try again.");
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  // Load cart
   useEffect(() => {
     try {
       const savedCart = localStorage.getItem(CART_STORAGE_KEY);
 
       if (savedCart) {
         const parsed = JSON.parse(savedCart);
+
         queueMicrotask(() => {
           setCartItems(Array.isArray(parsed) ? parsed : []);
         });
@@ -191,10 +249,25 @@ export default function Navbar() {
             </button>
           </div>
 
-          {/* Desktop Sign Up */}
-          <Link href="/register" className="hidden sm:block">
-            <TransparentButton text="Sign Up" />
-          </Link>
+          {/* Desktop Login / Logout */}
+          <div className="hidden sm:block">
+            {!authLoading && (
+              loggedIn ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                  className="rounded-full border border-primary px-5 py-2 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white disabled:opacity-60"
+                >
+                  {loggingOut ? "Logging Out..." : "Logout"}
+                </button>
+              ) : (
+                <Link href="/register">
+                  <TransparentButton text="Sign Up" />
+                </Link>
+              )
+            )}
+          </div>
 
           {/* Mobile Menu Icon */}
           <button
@@ -260,14 +333,28 @@ export default function Navbar() {
               )}
             </button>
 
-            {/* Mobile Sign Up */}
-            <Link
-              href="/register"
-              className="sm:hidden"
-              onClick={() => setMenuOpen(false)}
-            >
-              <TransparentButton text="Sign Up" />
-            </Link>
+            {/* Mobile Login / Logout */}
+            <div className="sm:hidden">
+              {!authLoading && (
+                loggedIn ? (
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={loggingOut}
+                    className="w-full rounded-full border border-primary px-5 py-3 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white disabled:opacity-60"
+                  >
+                    {loggingOut ? "Logging Out..." : "Logout"}
+                  </button>
+                ) : (
+                  <Link
+                    href="/register"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <TransparentButton text="Sign Up" />
+                  </Link>
+                )
+              )}
+            </div>
 
             {/* Choose Menu inside Navbar */}
             <div className="border-t border-gray-200 pt-3">

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -7,17 +8,20 @@ import BoldButton from "@/components/BoldButton";
 import Scart from "./Scart";
 import HutPassModal from "./HutPassModal";
 import AddedToCartDrawer from "./AddedToCartDrawer";
-import { products } from "../app/Data/Products";
 
 const toSrc = (img) => (typeof img === "string" ? img : img?.src ?? "");
 
-const num = (v) => parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")) || 0;
+const num = (v) =>
+  parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")) || 0;
 
 const money = (v) => {
   if (v === undefined || v === null || v === "") return "£--.--";
   const str = String(v).trim();
   return str.startsWith("£") ? str : `£${str}`;
 };
+
+const getProductId = (product) =>
+  product?._id?.toString?.() || product?.id?.toString?.() || "";
 
 const Chip = ({ label, active, onClick }) => (
   <button
@@ -90,12 +94,16 @@ export default function Product({ product }) {
   const hutPass = product?.hutPass ?? {};
   const buyOnce = product?.buyOnce ?? {};
 
-  const [size, setSize] = useState(product?.defaultSize ?? sizes[0] ?? "");
+  const productId = getProductId(product);
+
+  const [size, setSize] = useState(
+    product?.defaultSize ?? sizes[0] ?? ""
+  );
+
   const [flavour, setFlavour] = useState(
     product?.defaultFlavour ?? flavours[0] ?? ""
   );
 
-  // Buy once default selection
   const [plan, setPlan] = useState("once");
   const [qty, setQty] = useState(1);
   const [liked, setLiked] = useState(false);
@@ -104,6 +112,45 @@ export default function Product({ product }) {
   const [showHutPass, setShowHutPass] = useState(false);
   const [showAdded, setShowAdded] = useState(false);
   const [initialDealsMode, setInitialDealsMode] = useState(false);
+
+  // Similar products from MongoDB
+  const [similarProducts, setSimilarProducts] = useState([]);
+
+  const [similarLoading, setSimilarLoading] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchSimilarProducts = async () => {
+      try {
+        setSimilarLoading(true);
+
+        const response = await fetch("/api/products/get", {
+          signal: controller.signal,
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Similar products could not load.");
+        }
+
+        setSimilarProducts(data.products || []);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Similar products error:", error);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSimilarLoading(false);
+        }
+      }
+    };
+
+    fetchSimilarProducts();
+
+    return () => controller.abort();
+  }, []);
 
   // Product change hone par sab reset
   useEffect(() => {
@@ -116,19 +163,24 @@ export default function Product({ product }) {
     setShowHutPass(false);
     setShowAdded(false);
     setInitialDealsMode(false);
-  }, [product?.id]);
+  }, [productId]);
 
-  // Similar product find karna
+  // Similar product find karna - MongoDB se
   const similarItem = useMemo(() => {
-    const list = Array.isArray(products) ? products : [];
-    const candidates = list.filter(
-      (p) => String(p.id) !== String(product?.id)
+    const candidates = similarProducts.filter(
+      (item) => getProductId(item) !== productId && item.isActive !== false
     );
 
     if (!candidates.length) return null;
 
-    const currentCat = String(product?.category ?? "").toLowerCase().trim();
-    const currentBrand = String(product?.brand ?? "").toLowerCase().trim();
+    const currentCat = String(product?.category ?? "")
+      .toLowerCase()
+      .trim();
+
+    const currentBrand = String(product?.brand ?? "")
+      .toLowerCase()
+      .trim();
+
     const currentPrice = num(product?.price);
 
     let best = null;
@@ -137,16 +189,29 @@ export default function Product({ product }) {
     for (const item of candidates) {
       let score = 0;
 
-      const itemCat = String(item?.category ?? "").toLowerCase().trim();
-      const itemBrand = String(item?.brand ?? "").toLowerCase().trim();
+      const itemCat = String(item?.category ?? "")
+        .toLowerCase()
+        .trim();
+
+      const itemBrand = String(item?.brand ?? "")
+        .toLowerCase()
+        .trim();
+
       const itemPrice = num(item?.price);
 
       if (itemCat === "sponsored") score += 2;
-      if (currentCat && itemCat && itemCat === currentCat) score += 5;
-      if (currentBrand && itemBrand && itemBrand === currentBrand) score += 3;
+
+      if (currentCat && itemCat && itemCat === currentCat) {
+        score += 5;
+      }
+
+      if (currentBrand && itemBrand && itemBrand === currentBrand) {
+        score += 3;
+      }
 
       if (currentPrice > 0 && itemPrice > 0) {
         const diff = Math.abs(currentPrice - itemPrice);
+
         if (diff <= 10) score += 2;
       }
 
@@ -157,7 +222,7 @@ export default function Product({ product }) {
     }
 
     return best ?? candidates[0];
-  }, [product]);
+  }, [similarProducts, product, productId]);
 
   // Buy once savings calculation
   const buyOncePriceNum = num(buyOnce.price ?? product?.price);
@@ -167,7 +232,9 @@ export default function Product({ product }) {
   );
 
   const computedSaveAmount =
-    comparePriceNum > buyOncePriceNum ? comparePriceNum - buyOncePriceNum : 0;
+    comparePriceNum > buyOncePriceNum
+      ? comparePriceNum - buyOncePriceNum
+      : 0;
 
   const computedSavePct =
     comparePriceNum > 0 && computedSaveAmount > 0
@@ -193,7 +260,7 @@ export default function Product({ product }) {
 
   const addToCart = (hutPassChoice) => {
     const cartItem = {
-      id: product?.id,
+      id: productId,
       name: product?.name,
       brand: product?.brand,
       price: activeUnitPrice,
@@ -261,7 +328,6 @@ export default function Product({ product }) {
 
         {/* LEFT: Product Images */}
         <div className="min-w-0 max-w-full">
-
           {/* Main Product Image */}
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-fifth sm:aspect-[4/3]">
             {mainImg && (
@@ -401,7 +467,6 @@ export default function Product({ product }) {
 
         {/* RIGHT: Purchase Options */}
         <div className="flex min-w-0 max-w-full flex-col gap-3 md:col-span-2 lg:col-span-1">
-
           {/* Hut Pass Card */}
           <div
             role="button"
@@ -538,7 +603,10 @@ export default function Product({ product }) {
             ))}
 
             {extraParagraphs.map((para, i) => (
-              <p key={`p-${i}`} className="break-words text-[11px] text-gray-500">
+              <p
+                key={`p-${i}`}
+                className="break-words text-[11px] text-gray-500"
+              >
                 {para}
               </p>
             ))}
@@ -597,7 +665,7 @@ export default function Product({ product }) {
             </div>
           </div>
 
-          {/* Try this similar item - Existing Scart Component */}
+          {/* Similar product - MongoDB */}
           {similarItem && (
             <div className="mt-1.5 min-w-0 max-w-full">
               <p className="text-xs font-bold text-gray-900 sm:text-sm">
@@ -606,11 +674,11 @@ export default function Product({ product }) {
 
               <div className="mt-2.5 max-w-full overflow-hidden">
                 <Link
-                  href={`/product/${similarItem.id}`}
+                  href={`/product-detail/${getProductId(similarItem)}`}
                   className="block max-w-full [&>div]:!w-full [&>div]:!max-w-full"
                 >
                   <Scart
-                    id={similarItem.id}
+                    id={getProductId(similarItem)}
                     name={similarItem.name}
                     brand={similarItem.brand}
                     price={similarItem.price}
@@ -621,6 +689,12 @@ export default function Product({ product }) {
                 </Link>
               </div>
             </div>
+          )}
+
+          {similarLoading && (
+            <p className="mt-2 text-xs text-gray-400">
+              Loading similar products...
+            </p>
           )}
         </div>
       </div>
