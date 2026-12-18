@@ -1,7 +1,6 @@
-
 "use client";
 
-import React, { useMemo, useState, useRef } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import Notification from "@/components/Notification";
 import Navbar from "@/components/Navbar";
@@ -11,7 +10,6 @@ import Footer from "@/components/Footer";
 import Cart from "@/components/Cart";
 import Scart from "@/components/Scart";
 import AddedToCartDrawer from "@/components/AddedToCartDrawer";
-import { products } from "@/app/Data/Products";
 
 import LogoPaw from "@/assets/LogoPaw.png";
 import FoodImg from "@/assets/Food.png";
@@ -72,6 +70,57 @@ const PET_AVATARS = [
   { name: "Horse", image: HorseAvatar },
   { name: "Reptile", image: ReptileAvatar },
 ];
+
+const PET_TYPE_OPTIONS = [
+  "Dog",
+  "Cat",
+  "Bird",
+  "Small Pet",
+  "Fish",
+  "Reptile",
+  "Livestock",
+];
+
+const normalizePetType = (pet) => {
+  const value = String(pet ?? "").trim().toLowerCase();
+
+  if (["dog", "dogs", "canine"].includes(value)) return "Dog";
+  if (["cat", "cats", "feline"].includes(value)) return "Cat";
+
+  if (
+    [
+      "small pet",
+      "small pets",
+      "rabbit",
+      "rabbits",
+      "hamster",
+      "hamsters",
+      "guinea pig",
+      "guinea pigs",
+    ].includes(value)
+  ) {
+    return "Small Pet";
+  }
+
+  if (["bird", "birds"].includes(value)) return "Bird";
+  if (["fish", "fishes", "aquatic"].includes(value)) return "Fish";
+
+  if (["reptile", "reptiles"].includes(value)) return "Reptile";
+
+  if (
+    [
+      "livestock",
+      "horse",
+      "horses",
+      "farm animal",
+      "farm animals",
+    ].includes(value)
+  ) {
+    return value === "horse" || value === "horses" ? "Horse" : "Livestock";
+  }
+
+  return String(pet ?? "").trim();
+};
 
 const POPULAR_BRANDS = [
   { name: "PetHut", slug: "pethut", image: pethutImg },
@@ -322,12 +371,62 @@ function ShopContent({
   initialSearch,
   initialDealsOnly,
 }) {
+  const [products, setProducts] = useState([]);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+  const [productsError, setProductsError] = useState("");
+
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [showDrawer, setShowDrawer] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const categorySliderRef = useRef(null);
   const brandSliderRef = useRef(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchProducts = async () => {
+      try {
+        setIsLoadingProducts(true);
+        setProductsError("");
+
+        const response = await fetch("/api/products/get", {
+          method: "GET",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Products could not be loaded.");
+        }
+
+        const data = await response.json();
+
+        const fetchedProducts = Array.isArray(data)
+          ? data
+          : Array.isArray(data.products)
+            ? data.products
+            : Array.isArray(data.data?.products)
+              ? data.data.products
+              : [];
+
+        setProducts(fetchedProducts);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Shop products fetch error:", error);
+          setProductsError("Unable to load products. Please try again.");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingProducts(false);
+        }
+      }
+    };
+
+    fetchProducts();
+
+    return () => controller.abort();
+  }, []);
 
   const scrollSlider = (ref, direction) => {
     if (!ref.current) return;
@@ -347,7 +446,7 @@ function ShopContent({
   );
 
   const [selectedPets, setSelectedPets] = useState(
-    initialPet ? [initialPet] : [],
+    initialPet ? [normalizePetType(initialPet)] : [],
   );
 
   const [selectedLifestages, setSelectedLifestages] = useState([]);
@@ -371,18 +470,18 @@ function ShopContent({
   };
 
   const normalizedProducts = useMemo(() => {
-    return products.map((item) => {
+    return products.map((item, index) => {
       const numericPrice = parsePrice(item.price);
 
       const numericOldPrice =
         item.oldPrice != null ? parsePrice(item.oldPrice) : null;
 
       return {
-        id: item.id,
-        name: item.name,
-        brand: item.brand,
-        category: item.category,
-        petType: item.pet,
+        id: item.id ?? item._id ?? index + 1,
+        name: String(item.name ?? ""),
+        brand: String(item.brand ?? ""),
+        category: String(item.category ?? ""),
+        petType: normalizePetType(item.petType || item.pet || ""),
         lifestage: resolveLifestage(item),
         flavours: Array.isArray(item.flavours) ? item.flavours : [],
         sizes: Array.isArray(item.sizes) ? item.sizes : [],
@@ -399,10 +498,10 @@ function ShopContent({
         raw: item,
       };
     });
-  }, []);
+  }, [products]);
 
   const allBrandNames = useMemo(
-    () => Array.from(new Set(normalizedProducts.map((p) => p.brand))),
+    () => Array.from(new Set(normalizedProducts.map((p) => p.brand).filter(Boolean))),
     [normalizedProducts],
   );
 
@@ -420,6 +519,45 @@ function ShopContent({
         new Set(normalizedProducts.flatMap((p) => p.sizes).filter(Boolean)),
       ),
     [normalizedProducts],
+  );
+
+  // Selected pet category determines which three products appear above.
+  // If no pet filter is selected, use the initial pet or the pet in the page title.
+  const activePet = useMemo(() => {
+    if (selectedPets.length > 0) {
+      return normalizePetType(selectedPets[0]);
+    }
+
+    if (initialPet) {
+      return normalizePetType(initialPet);
+    }
+
+    const titleText = String(title ?? "").toLowerCase();
+
+    if (titleText.includes("dog")) return "Dog";
+    if (titleText.includes("cat")) return "Cat";
+    if (titleText.includes("small pet")) return "Small Pet";
+    if (titleText.includes("bird")) return "Bird";
+    if (titleText.includes("fish")) return "Fish";
+    if (titleText.includes("reptile")) return "Reptile";
+    if (titleText.includes("livestock")) return "Livestock";
+    if (titleText.includes("horse")) return "Horse";
+
+    return "";
+  }, [selectedPets, initialPet, title]);
+
+  // Exactly three products are selected from the active pet category.
+  const featuredProducts = useMemo(() => {
+    if (!activePet) return [];
+
+    return normalizedProducts
+      .filter((product) => product.petType === activePet)
+      .slice(0, 3);
+  }, [normalizedProducts, activePet]);
+
+  const featuredProductIds = useMemo(
+    () => new Set(featuredProducts.map((product) => String(product.id))),
+    [featuredProducts],
   );
 
   const filteredProducts = useMemo(() => {
@@ -444,9 +582,13 @@ function ShopContent({
     }
 
     if (selectedPets.length) {
-      const lowered = selectedPets.map((petName) => petName.toLowerCase());
+      const lowered = selectedPets.map((petName) =>
+        normalizePetType(petName).toLowerCase(),
+      );
 
-      result = result.filter((p) => lowered.includes(p.petType.toLowerCase()));
+      result = result.filter((p) =>
+        lowered.includes(p.petType.toLowerCase()),
+      );
     }
 
     if (selectedCategories.length) {
@@ -507,6 +649,11 @@ function ShopContent({
       result.sort((a, b) => b.rating - a.rating);
     }
 
+    // Remove the three featured products from the main product listing.
+    result = result.filter(
+      (product) => !featuredProductIds.has(String(product.id)),
+    );
+
     return result;
   }, [
     normalizedProducts,
@@ -522,6 +669,7 @@ function ShopContent({
     selectedRatings,
     dealsOnly,
     sortBy,
+    featuredProductIds,
   ]);
 
   const totalPages = Math.max(
@@ -536,12 +684,6 @@ function ShopContent({
 
     return filteredProducts.slice(start, start + ITEMS_PER_PAGE);
   }, [filteredProducts, safePage]);
-
-  const recommendedProducts = useMemo(() => {
-    const pool = filteredProducts.length ? filteredProducts : normalizedProducts;
-
-    return pool.slice(0, 3);
-  }, [filteredProducts, normalizedProducts]);
 
   const activeFilterCount =
     selectedBrands.length +
@@ -651,7 +793,7 @@ function ShopContent({
 
       {/* Pet Type */}
       <SidebarFilterSection title="Pet Type">
-        {["Dog", "Cat", "Bird", "Small Pet"].map((petOpt) => {
+        {PET_TYPE_OPTIONS.map((petOpt) => {
           const checked = selectedPets.includes(petOpt);
 
           return (
@@ -1023,11 +1165,12 @@ function ShopContent({
 
           {/* Right Main Content */}
           <div className="w-full min-w-0 flex-1">
-            {/* Recommended Strip */}
+            {/* Recommended / Featured Products Strip */}
             <div className="mb-6 rounded-2xl bg-fifth p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm sm:text-base font-bold text-fourth">
-                  Found what you are looking for?
+                  Featured Products
+                  {activePet ? ` - ${activePet}` : ""}
                 </h2>
 
                 <Link
@@ -1038,25 +1181,41 @@ function ShopContent({
                 </Link>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {recommendedProducts.map((product) => (
-                  <div
-                    key={`rec-${product.id}`}
-                    className="min-w-0 [&>div]:w-full [&>div]:!max-w-none"
-                  >
-                    <Scart
-                      id={product.id}
-                      name={product.name}
-                      brand={product.brand}
-                      price={product.price}
-                      rating={product.rating}
-                      category={product.category}
-                      image={product.image}
-                      onAddToCart={() => handleAddToCart(product)}
-                    />
-                  </div>
-                ))}
-              </div>
+              {isLoadingProducts ? (
+                <p className="py-4 text-center text-xs text-gray-500">
+                  Loading products...
+                </p>
+              ) : productsError ? (
+                <p className="py-4 text-center text-xs text-red-500">
+                  {productsError}
+                </p>
+              ) : featuredProducts.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {featuredProducts.map((product) => (
+                    <div
+                      key={`rec-${product.id}`}
+                      className="min-w-0 [&>div]:w-full [&>div]:!max-w-none"
+                    >
+                      <Scart
+                        id={product.id}
+                        name={product.name}
+                        brand={product.brand}
+                        price={product.price}
+                        rating={product.rating}
+                        category={product.category}
+                        image={product.image}
+                        onAddToCart={() => handleAddToCart(product)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="py-4 text-center text-xs text-gray-500">
+                  {activePet
+                    ? `No ${activePet} products are available right now.`
+                    : "Select a pet type to see featured products."}
+                </p>
+              )}
             </div>
 
             {/* Results & Sort Bar */}
@@ -1133,7 +1292,19 @@ function ShopContent({
             </div>
 
             {/* Product Grid */}
-            {paginatedProducts.length === 0 ? (
+            {isLoadingProducts ? (
+              <div className="rounded-2xl border border-gray-100 py-14 px-4 text-center">
+                <p className="text-sm sm:text-base font-medium text-gray-700">
+                  Loading products...
+                </p>
+              </div>
+            ) : productsError ? (
+              <div className="rounded-2xl border border-gray-100 py-14 px-4 text-center">
+                <p className="text-sm sm:text-base font-medium text-red-500">
+                  {productsError}
+                </p>
+              </div>
+            ) : paginatedProducts.length === 0 ? (
               <div className="rounded-2xl border border-gray-100 py-14 px-4 text-center">
                 <p className="text-sm sm:text-base font-medium text-gray-700">
                   No products match your selected filters.

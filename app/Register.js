@@ -1,10 +1,11 @@
-
 "use client";
 
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import LogoPaw from "../assets/LogoPaw.png";
+
+const ALLOWED_ACTIONS = ["add-review", "add-question"];
 
 export default function Register() {
   const router = useRouter();
@@ -30,11 +31,95 @@ export default function Register() {
     setMessage("");
   };
 
+  // Original page + component action restore karna
+  const getRedirectUrl = () => {
+    const params = new URLSearchParams(window.location.search);
+
+    const next = params.get("next");
+    const action = params.get("action");
+
+    let redirectUrl = "/";
+
+    // Sirf same website ke internal paths allow honge
+    if (
+      next &&
+      next.startsWith("/") &&
+      !next.startsWith("//") &&
+      !next.startsWith("/\\")
+    ) {
+      try {
+        const targetUrl = new URL(next, window.location.origin);
+
+        if (targetUrl.origin === window.location.origin) {
+          redirectUrl =
+            targetUrl.pathname + targetUrl.search + targetUrl.hash;
+        }
+      } catch (error) {
+        console.error("Invalid redirect URL:", error);
+      }
+    }
+
+    // Approved action ko original page ke URL mein add karo
+    if (action && ALLOWED_ACTIONS.includes(action)) {
+      try {
+        const targetUrl = new URL(redirectUrl, window.location.origin);
+
+        targetUrl.searchParams.set("resumeAction", action);
+
+        redirectUrl =
+          targetUrl.pathname + targetUrl.search + targetUrl.hash;
+      } catch (error) {
+        console.error("Action redirect error:", error);
+      }
+    }
+
+    return redirectUrl;
+  };
+
+  // Signup ke baad verification page ka URL banana
+  const getVerificationUrl = (email) => {
+    const params = new URLSearchParams(window.location.search);
+
+    const verificationParams = new URLSearchParams();
+
+    verificationParams.set("purpose", "signup");
+    verificationParams.set("email", email);
+
+    const next = params.get("next");
+    const action = params.get("action");
+
+    if (
+      next &&
+      next.startsWith("/") &&
+      !next.startsWith("//") &&
+      !next.startsWith("/\\")
+    ) {
+      try {
+        const targetUrl = new URL(next, window.location.origin);
+
+        if (targetUrl.origin === window.location.origin) {
+          verificationParams.set(
+            "next",
+            targetUrl.pathname + targetUrl.search + targetUrl.hash
+          );
+        }
+      } catch (error) {
+        console.error("Invalid verification redirect:", error);
+      }
+    }
+
+    if (action && ALLOWED_ACTIONS.includes(action)) {
+      verificationParams.set("action", action);
+    }
+
+    return `/verify-email?${verificationParams.toString()}`;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMessage("");
 
-    // Signup ki validation
+    // Signup validation
     if (activeTab === "signup") {
       if (formData.password.length < 6) {
         setMessage("Password must be at least 6 characters.");
@@ -50,13 +135,12 @@ export default function Register() {
     try {
       setLoading(true);
 
-      // Login ya Signup API select karo
+      // Login ya Signup API
       const apiUrl =
         activeTab === "login"
           ? "/api/auth/login"
-          : "/api/auth/signup";
+          : "/api/auth/signup/send-otp";
 
-      // API ko required data bhejo
       const requestBody =
         activeTab === "login"
           ? {
@@ -80,7 +164,6 @@ export default function Register() {
 
       const data = await response.json();
 
-      // Agar API error return kare
       if (!response.ok) {
         setMessage(data.message || "Something went wrong.");
         return;
@@ -90,22 +173,18 @@ export default function Register() {
       if (activeTab === "login") {
         setMessage("Login successful!");
 
-        router.replace("/");
+        const redirectUrl = getRedirectUrl();
+
+        router.replace(redirectUrl);
         router.refresh();
 
         return;
       }
 
-      // Successful Signup
-      setMessage("Account created successfully!");
+      // OTP successfully sent
+      const cleanEmail = formData.email.trim().toLowerCase();
 
-      setFormData({
-        name: "",
-        email: "",
-        password: "",
-        confirmPassword: "",
-      });
-
+      router.push(getVerificationUrl(cleanEmail));
     } catch (error) {
       console.error("Authentication Error:", error);
 
@@ -352,7 +431,7 @@ export default function Register() {
                   {loading
                     ? activeTab === "login"
                       ? "Logging In..."
-                      : "Creating Account..."
+                      : "Sending Verification Code..."
                     : activeTab === "login"
                       ? "Login to Your Account"
                       : "Create My Account"}

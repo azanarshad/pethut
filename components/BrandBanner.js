@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import Two from "../assets/Two.png";
@@ -16,7 +16,6 @@ import left from "../assets/left.png";
 import right from "../assets/right.png";
 import Feature from "../assets/Feature.png";
 
-import { products } from "../app/Data/Products.js";
 import Cart from "./Cart";
 import AddedToCartDrawer from "./AddedToCartDrawer.js";
 
@@ -55,19 +54,55 @@ export default function BrandBanner({ brand }) {
   const productsRef = useRef(null);
   const featuredRef = useRef(null);
 
+  const [allProducts, setAllProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [showDrawer, setShowDrawer] = useState(false);
+
+  // MongoDB se products fetch karna
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await fetch("/api/products/get", {
+          method: "GET",
+          cache: "no-store",
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Products load nahi ho sake.");
+        }
+
+        setAllProducts(Array.isArray(data.products) ? data.products : []);
+      } catch (err) {
+        console.error("Brand products fetch error:", err);
+        setError("Products load nahi ho sake. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, []);
 
   const handleAddToCart = (product) => {
     setSelectedProduct(product);
     setShowDrawer(true);
   };
 
-  // Current brand ke products
-  const brandProducts = products.filter(
-    (product) =>
-      product.brand?.toLowerCase() === brand?.name?.toLowerCase()
-  );
+  // Current brand ke MongoDB products
+  const brandProducts = allProducts.filter((product) => {
+    return (
+      product.brand?.trim().toLowerCase() ===
+      brand?.name?.trim().toLowerCase()
+    );
+  });
 
   // Category ke mutabiq products filter karna
   const getCategoryProducts = (item) => {
@@ -109,7 +144,7 @@ export default function BrandBanner({ brand }) {
     });
   };
 
-  // Featured products: sirf current brand ke NEW aur BEST SELLER
+  // Featured products: current brand ke NEW aur BEST SELLER
   const featuredProducts = brandProducts.filter((product) => {
     const badge = product.badge?.toUpperCase().trim();
 
@@ -193,7 +228,9 @@ export default function BrandBanner({ brand }) {
                   </h3>
 
                   <p className="text-xs sm:text-[13px] font-normal text-white/90 mt-0.5 leading-snug">
-                    {categoryProducts.length} products
+                    {loading
+                      ? "Loading products..."
+                      : `${categoryProducts.length} products`}
                   </p>
                 </div>
               </Link>
@@ -219,11 +256,22 @@ export default function BrandBanner({ brand }) {
               ref={featuredRef}
               className="flex flex-nowrap items-stretch gap-4 overflow-x-auto scrollbar-hide"
             >
-              {featuredProducts.length > 0 ? (
+              {loading ? (
+                <p className="w-full py-8 text-center text-sm font-medium text-white">
+                  Loading featured products...
+                </p>
+              ) : error ? (
+                <p className="w-full py-8 text-center text-sm font-medium text-white">
+                  {error}
+                </p>
+              ) : featuredProducts.length > 0 ? (
                 featuredProducts.map((product) => (
-                  <div key={product.id} className="w-[220px] shrink-0">
+                  <div
+                    key={product._id || product.id}
+                    className="w-[220px] shrink-0"
+                  >
                     <Cart
-                      id={product.id}
+                      id={product._id || product.id}
                       name={product.name}
                       brand={product.brand}
                       price={product.price}
@@ -237,7 +285,8 @@ export default function BrandBanner({ brand }) {
                 ))
               ) : (
                 <p className="w-full py-8 text-center text-sm font-medium text-white">
-                  No featured products available for {brand?.name || "this brand"} yet.
+                  No featured products available for{" "}
+                  {brand?.name || "this brand"} yet.
                 </p>
               )}
             </div>

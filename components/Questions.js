@@ -1,10 +1,13 @@
+
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Heading from "./Heading";
 import BoldButton from "./BoldButton";
 import questionsImage from "../assets/Questions.png";
 import Line from "./Line";
+import { redirectToLogin } from "../lib/authRedirect";
 
 // Dummy customer names
 const customerNames = [
@@ -77,9 +80,14 @@ const createQuestions = (brand) => {
 
   for (let i = 0; i < remaining; i++) {
     const index = i;
+
     const topic =
-      topics[Math.floor(index / questionTemplates.length) % topics.length];
-    const template = questionTemplates[index % questionTemplates.length];
+      topics[
+        Math.floor(index / questionTemplates.length) % topics.length
+      ];
+
+    const template =
+      questionTemplates[index % questionTemplates.length];
 
     questions.push({
       id: `dummy-${brand?.slug || "brand"}-${index}`,
@@ -88,7 +96,10 @@ const createQuestions = (brand) => {
       date: `2026-12-${String((index % 28) + 1).padStart(2, "0")}`,
       photo: "",
       question: `${template} ${topic}?`,
-      answer: index % 3 === 0 ? answers[index % answers.length] : "",
+      answer:
+        index % 3 === 0
+          ? answers[index % answers.length]
+          : "",
     });
   }
 
@@ -96,8 +107,11 @@ const createQuestions = (brand) => {
 };
 
 export default function Questions({ brand }) {
+  const router = useRouter();
+  const sectionRef = useRef(null);
+
   const [questionList, setQuestionList] = useState(() =>
-    createQuestions(brand),
+    createQuestions(brand)
   );
 
   const [showAll, setShowAll] = useState(false);
@@ -107,54 +121,156 @@ export default function Questions({ brand }) {
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
 
+  const [checkingAuth, setCheckingAuth] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Check whether user is logged in
+  const checkLogin = async () => {
+    try {
+      const response = await fetch("/api/auth/me", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        return false;
+      }
+
+      const result = await response.json();
+
+      return (
+        result.loggedIn === true &&
+        !!result.user?.id
+      );
+    } catch (error) {
+      console.error("Login check error:", error);
+      return false;
+    }
+  };
+
   // Brand change hone par questions load honge
-  // Aur popup automatically open hoga
   useEffect(() => {
     setQuestionList(createQuestions(brand));
     setShowAll(false);
-
-    if (brand?.slug) {
-      setIsOpen(true);
-    }
+    setIsOpen(false);
   }, [brand?.slug]);
 
-  // Initially 6 questions show honge
-  const visibleQuestions = showAll ? questionList : questionList.slice(0, 6);
+  // Login ke baad Add Question action automatically resume hoga
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const resumeAction = params.get("resumeAction");
 
-  // Add new question
-  const handleAddQuestion = (e) => {
-    e.preventDefault();
+    if (resumeAction !== "add-question") return;
 
-    if (!questionText.trim() || !customerName.trim() || !customerEmail.trim()) {
+    // Action ko URL se remove kar do
+    params.delete("resumeAction");
+
+    const remainingQuery = params.toString();
+
+    const newUrl =
+      window.location.pathname +
+      (remainingQuery ? `?${remainingQuery}` : "") +
+      window.location.hash;
+
+    window.history.replaceState(window.history.state, "", newUrl);
+
+    // Questions section par scroll aur form open
+    requestAnimationFrame(() => {
+      sectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+
+      setIsOpen(true);
+    });
+  }, []);
+
+  // Add Question button click
+  const handleOpenQuestionForm = async () => {
+    if (checkingAuth || submitting) return;
+
+    setCheckingAuth(true);
+
+    const loggedIn = await checkLogin();
+
+    setCheckingAuth(false);
+
+    if (!loggedIn) {
+      redirectToLogin(router, "add-question");
       return;
     }
 
-    const newQuestion = {
-      id: `customer-${Date.now()}`,
-      name: customerName.trim(),
-      email: customerEmail.trim(),
-      date: new Date().toISOString().slice(0, 10),
-      photo: "",
-      question: questionText.trim(),
-      answer: "",
-    };
+    setIsOpen(true);
+  };
 
-    setQuestionList((prev) => [...prev, newQuestion]);
+  // Initially 6 questions show honge
+  const visibleQuestions = showAll
+    ? questionList
+    : questionList.slice(0, 6);
 
-    setQuestionText("");
-    setCustomerName("");
-    setCustomerEmail("");
-    setIsOpen(false);
+  // Submit Question
+  const handleAddQuestion = async (e) => {
+    e.preventDefault();
+
+    if (submitting || checkingAuth) return;
+
+    if (
+      !questionText.trim() ||
+      !customerName.trim() ||
+      !customerEmail.trim()
+    ) {
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      // Submit se pehle dobara login check
+      const loggedIn = await checkLogin();
+
+      if (!loggedIn) {
+        setIsOpen(false);
+        redirectToLogin(router, "add-question");
+        return;
+      }
+
+      // Abhi sirf frontend state mein question add hoga
+      const newQuestion = {
+        id: `customer-${Date.now()}`,
+        name: customerName.trim(),
+        email: customerEmail.trim(),
+        date: new Date().toISOString().slice(0, 10),
+        photo: "",
+        question: questionText.trim(),
+        answer: "",
+      };
+
+      setQuestionList((prev) => [...prev, newQuestion]);
+
+      setQuestionText("");
+      setCustomerName("");
+      setCustomerEmail("");
+
+      setIsOpen(false);
+    } catch (error) {
+      console.error("Question submission error:", error);
+      alert("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <section className="w-full">
+    <section ref={sectionRef} className="w-full">
       <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
         {/* Heading */}
         <Heading
           headingImage={questionsImage}
-          buttonText="+ Add a Question"
-          onButtonClick={() => setIsOpen(true)}
+          buttonText={
+            checkingAuth ? "Checking..." : "+ Add a Question"
+          }
+          onButtonClick={handleOpenQuestionForm}
         />
       </div>
 
@@ -194,7 +310,9 @@ export default function Questions({ brand }) {
                     {item.name}
                   </p>
 
-                  <span className="text-[9px] text-fourth">{item.date}</span>
+                  <span className="text-[9px] text-fourth">
+                    {item.date}
+                  </span>
                 </div>
               </div>
             </div>
@@ -226,7 +344,11 @@ export default function Questions({ brand }) {
       {questionList.length > 6 && (
         <div className="mt-6 flex justify-center">
           <BoldButton
-            text={showAll ? "Show Less Questions" : "Show More Questions"}
+            text={
+              showAll
+                ? "Show Less Questions"
+                : "Show More Questions"
+            }
             onClick={() => setShowAll((prev) => !prev)}
           />
         </div>
@@ -236,7 +358,9 @@ export default function Questions({ brand }) {
       {isOpen && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/35 px-4"
-          onClick={() => setIsOpen(false)}
+          onClick={() => {
+            if (!submitting) setIsOpen(false);
+          }}
         >
           <div
             className="w-full max-w-[440px] rounded-[24px] bg-white px-6 py-6 shadow-2xl sm:px-7 sm:py-7"
@@ -251,14 +375,18 @@ export default function Questions({ brand }) {
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
+                disabled={submitting}
                 aria-label="Close modal"
-                className="cursor-pointer text-xl leading-none text-[#9CA3AF] transition hover:text-[#374151]"
+                className="cursor-pointer text-xl leading-none text-[#9CA3AF] transition hover:text-[#374151] disabled:cursor-not-allowed"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleAddQuestion} className="space-y-4">
+            <form
+              onSubmit={handleAddQuestion}
+              className="space-y-4"
+            >
               {/* Your Name */}
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-[#111827] sm:text-[13px]">
@@ -268,7 +396,9 @@ export default function Questions({ brand }) {
                 <input
                   type="text"
                   value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
+                  onChange={(e) =>
+                    setCustomerName(e.target.value)
+                  }
                   placeholder="Enter your name"
                   required
                   className="w-full rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-xs text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#F6921E] sm:text-[13px]"
@@ -284,7 +414,9 @@ export default function Questions({ brand }) {
                 <input
                   type="email"
                   value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  onChange={(e) =>
+                    setCustomerEmail(e.target.value)
+                  }
                   placeholder="Enter your email"
                   required
                   className="w-full rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-xs text-[#111827] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#F6921E] sm:text-[13px]"
@@ -299,7 +431,9 @@ export default function Questions({ brand }) {
 
                 <textarea
                   value={questionText}
-                  onChange={(e) => setQuestionText(e.target.value)}
+                  onChange={(e) =>
+                    setQuestionText(e.target.value)
+                  }
                   placeholder={`Ask something about ${brand?.name || "this brand"}`}
                   required
                   rows={4}
@@ -312,16 +446,20 @@ export default function Questions({ brand }) {
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="w-full cursor-pointer rounded-full bg-[#F5F5F5] py-3 text-xs font-semibold text-[#9CA3AF] transition hover:bg-[#EBEBEB] sm:text-[13px]"
+                  disabled={submitting}
+                  className="w-full cursor-pointer rounded-full bg-[#F5F5F5] py-3 text-xs font-semibold text-[#9CA3AF] transition hover:bg-[#EBEBEB] disabled:cursor-not-allowed sm:text-[13px]"
                 >
                   Cancel
                 </button>
 
                 <button
                   type="submit"
-                  className="w-full cursor-pointer rounded-full bg-[#F6921E] py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[#E58210] active:scale-[0.99] sm:text-[13px]"
+                  disabled={submitting}
+                  className="w-full cursor-pointer rounded-full bg-[#F6921E] py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[#E58210] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:text-[13px]"
                 >
-                  Submit Question
+                  {submitting
+                    ? "Checking..."
+                    : "Submit Question"}
                 </button>
               </div>
             </form>

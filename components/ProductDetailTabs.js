@@ -16,6 +16,7 @@ import Like from "../assets/Like.png";
 import Seems from "../assets/Seems.png";
 import Questions from "./Questions";
 import AddedToCartDrawer from "./AddedToCartDrawer";
+import { brandsData } from "../app/brands/brandsData";
 
 const TABS = [
   { key: "description", label: "Description" },
@@ -111,7 +112,16 @@ export default function ProductDetailTabs({
 
   // Current product ki MongoDB ID
   const currentProductId = String(
-    product?._id || product?.id || "",
+    product?._id || product?.id || ""
+  );
+
+  // Current product ka brand find karna
+  const currentBrand = brandsData.find(
+    (item) =>
+      item.name?.trim().toLowerCase() ===
+        product?.brand?.trim().toLowerCase() ||
+      item.slug?.trim().toLowerCase() ===
+        product?.brand?.trim().toLowerCase()
   );
 
   // Selected product ka apna details data
@@ -124,7 +134,7 @@ export default function ProductDetailTabs({
           (item) =>
             item.id !== currentProductId &&
             item.pet === product.pet &&
-            item.category === product.category,
+            item.category === product.category
         )
         .slice(0, 4)
     : [];
@@ -135,7 +145,7 @@ export default function ProductDetailTabs({
         (item) =>
           item.id !== currentProductId &&
           item.pet === product.pet &&
-          item.brand === product.brand,
+          item.brand === product.brand
       )
     : [];
 
@@ -144,12 +154,12 @@ export default function ProductDetailTabs({
     (item) =>
       item.pet === product?.pet &&
       item.id !== currentProductId &&
-      !removedProductIds.includes(item.id),
+      !removedProductIds.includes(item.id)
   );
 
   // LIKE: current product ke ilawa products
   const likeProducts = products.filter(
-    (item) => item.id !== currentProductId,
+    (item) => item.id !== currentProductId
   );
 
   // Product remove karna
@@ -423,7 +433,14 @@ export default function ProductDetailTabs({
         <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
           <Heading
             headingImage={more}
-            buttonText={"See all 24 Barkwell & Co. products ->"}
+            buttonText={
+              currentBrand ? `More from ${currentBrand.name} →` : ""
+            }
+            buttonHref={
+              currentBrand
+                ? `/brands/${currentBrand.slug}`
+                : undefined
+            }
             leftImage={leftarrow}
             rightImage={rightarrow}
             scrollRef={productsRef}

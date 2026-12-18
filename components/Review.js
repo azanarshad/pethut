@@ -1,12 +1,15 @@
+
 "use client";
+
 import { createPortal } from "react-dom";
 import React, { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Heading from "./Heading";
-import Line from "./Line";
 import review from "../assets/Reviews.png";
 import leftarrow from "../assets/leftarrow.png";
 import rightarrow from "../assets/rightarrow.png";
 import reviewpic from "../assets/reviewpic.png";
+import { redirectToLogin } from "../lib/authRedirect";
 
 const DEFAULT_REVIEWS = [
   {
@@ -119,7 +122,6 @@ function StarRating({ value, onChange }) {
 }
 
 /* ---------- Add Review popup ---------- */
-/* ---------- Add Review popup ---------- */
 function ReviewModal({
   onClose,
   onSubmit,
@@ -129,7 +131,12 @@ function ReviewModal({
 }) {
   const fileRef = useRef(null);
 
-  const [form, setForm] = useState({ name: "", email: "", message: "" });
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    message: "",
+  });
+
   const [rating, setRating] = useState(4);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -140,6 +147,7 @@ function ReviewModal({
     const onKey = (e) => {
       if (e.key === "Escape") onClose();
     };
+
     document.addEventListener("keydown", onKey);
 
     const previousOverflow = document.body.style.overflow;
@@ -165,21 +173,31 @@ function ReviewModal({
 
   const handleFile = (e) => {
     const selectedFile = e.target.files?.[0];
+
     if (!selectedFile) return;
 
     if (!["image/jpeg", "image/png"].includes(selectedFile.type)) {
-      setErrors((er) => ({ ...er, file: "Only JPG or PNG allowed" }));
+      setErrors((er) => ({
+        ...er,
+        file: "Only JPG or PNG allowed",
+      }));
+
       e.target.value = "";
       return;
     }
 
     if (selectedFile.size > MAX_SIZE) {
-      setErrors((er) => ({ ...er, file: "Max file size is 3MB" }));
+      setErrors((er) => ({
+        ...er,
+        file: "Max file size is 3MB",
+      }));
+
       e.target.value = "";
       return;
     }
 
     setErrors((er) => ({ ...er, file: undefined }));
+
     setFile(selectedFile);
     setPreview(URL.createObjectURL(selectedFile));
   };
@@ -188,11 +206,21 @@ function ReviewModal({
     e.preventDefault();
 
     const er = {};
-    if (!form.name.trim()) er.name = "Name is required";
-    if (!/^\S+@\S+\.\S+$/.test(form.email)) er.email = "Enter a valid email";
-    if (!form.message.trim()) er.message = "Please tell us more";
+
+    if (!form.name.trim()) {
+      er.name = "Name is required";
+    }
+
+    if (!/^\S+@\S+\.\S+$/.test(form.email)) {
+      er.email = "Enter a valid email";
+    }
+
+    if (!form.message.trim()) {
+      er.message = "Please tell us more";
+    }
 
     setErrors(er);
+
     if (Object.keys(er).length) return;
 
     onSubmit({
@@ -214,12 +242,10 @@ function ReviewModal({
     "mb-1 block text-[11px] font-semibold text-[#111827] sm:mb-1.5 sm:text-[13px]";
 
   const modal = (
-    /* Overlay: poori screen, kabhi bahar nahi nikalega */
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/35 p-3 sm:p-4"
       onClick={onClose}
     >
-      {/* Popup: mobile par screen ka 88%, max 320px */}
       <div
         className="relative box-border flex max-h-[85dvh] w-[88vw] max-w-[320px] flex-col overflow-hidden rounded-2xl bg-white p-3.5 shadow-2xl sm:max-h-[90dvh] sm:w-full sm:max-w-[440px] sm:rounded-[24px] sm:p-7"
         onClick={(e) => e.stopPropagation()}
@@ -279,6 +305,7 @@ function ReviewModal({
               <label className={labelCls}>
                 Your Name <span className="text-[#EF4444]">*</span>
               </label>
+
               <input
                 type="text"
                 value={form.name}
@@ -286,6 +313,7 @@ function ReviewModal({
                 placeholder="Enter your name"
                 className={inputCls(errors.name)}
               />
+
               {errors.name && (
                 <span className="mt-1 block text-[10px] text-red-500 sm:text-[11px]">
                   {errors.name}
@@ -297,6 +325,7 @@ function ReviewModal({
               <label className={labelCls}>
                 Email <span className="text-[#EF4444]">*</span>
               </label>
+
               <input
                 type="email"
                 value={form.email}
@@ -304,6 +333,7 @@ function ReviewModal({
                 placeholder="Enter your email"
                 className={inputCls(errors.email)}
               />
+
               {errors.email && (
                 <span className="mt-1 block text-[10px] text-red-500 sm:text-[11px]">
                   {errors.email}
@@ -315,13 +345,15 @@ function ReviewModal({
               <label className={labelCls}>
                 Tell us more <span className="text-[#EF4444]">*</span>
               </label>
+
               <textarea
                 rows={3}
                 value={form.message}
                 onChange={set("message")}
-                placeholder="Enter your question"
+                placeholder="Enter your review"
                 className={`${inputCls(errors.message)} h-[70px] resize-none sm:h-[100px]`}
               />
+
               {errors.message && (
                 <span className="mt-1 block text-[10px] text-red-500 sm:text-[11px]">
                   {errors.message}
@@ -364,6 +396,7 @@ function ReviewModal({
                       <circle cx="9" cy="9" r="1.5" />
                       <path d="M21 15l-5-5-8 8" />
                     </svg>
+
                     <span>JPG or PNG · Max 3MB</span>
                   </>
                 )}
@@ -374,6 +407,7 @@ function ReviewModal({
                   {file.name}
                 </p>
               )}
+
               {errors.file && (
                 <p className="mt-1 text-[10px] text-red-500 sm:text-[11px]">
                   {errors.file}
@@ -405,8 +439,8 @@ function ReviewModal({
     </div>
   );
 
-  // Body mein render, taake parent ka width/overflow asar na kare
   if (typeof document === "undefined") return null;
+
   return createPortal(modal, document.body);
 }
 
@@ -416,37 +450,93 @@ export default function Review({
   productBrand = "PetHUt Made",
   productName = "Complete Chicken & Rice Adult Dry Cat Food, 12kg",
 }) {
+  const router = useRouter();
+
   const productsRef = useRef(null);
   const sectionRef = useRef(null);
-  const autoShown = useRef(false);
 
   const [reviews, setReviews] = useState(DEFAULT_REVIEWS);
   const [open, setOpen] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(false);
 
-  // Section mein aane par popup sirf ek baar automatically open hoga
+  // Check whether user is logged in
+  const checkLogin = async () => {
+    try {
+      setCheckingAuth(true);
+
+      const response = await fetch("/api/auth/me", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+
+      const data = await response.json();
+
+      if (data.loggedIn === true && data.user) {
+        return true;
+      }
+
+      return false;
+    } catch (error) {
+      console.error("Authentication check failed:", error);
+      return false;
+    } finally {
+      setCheckingAuth(false);
+    }
+  };
+
+  // Add Review button authentication
+  const handleOpenReview = async () => {
+    const loggedIn = await checkLogin();
+
+    if (!loggedIn) {
+      redirectToLogin(router, "add-review");
+      return;
+    }
+
+    setOpen(true);
+  };
+
+  // Resume Add Review action after successful login
   useEffect(() => {
-    const el = sectionRef.current;
+    const params = new URLSearchParams(window.location.search);
+    const resumeAction = params.get("resumeAction");
 
-    if (!el) return;
+    if (resumeAction !== "add-review") return;
 
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !autoShown.current) {
-          autoShown.current = true;
-          setOpen(true);
-          obs.disconnect();
-        }
-      },
-      { threshold: 0.3 },
-    );
+    // Remove the consumed action from URL
+    params.delete("resumeAction");
 
-    obs.observe(el);
+    const remainingQuery = params.toString();
 
-    return () => obs.disconnect();
+    const newUrl =
+      window.location.pathname +
+      (remainingQuery ? `?${remainingQuery}` : "") +
+      window.location.hash;
+
+    window.history.replaceState(window.history.state, "", newUrl);
+
+    // Scroll to Review section and automatically open modal
+    requestAnimationFrame(() => {
+      sectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+
+      setOpen(true);
+    });
   }, []);
 
-  // Review submit
-  const handleSubmit = (newReview) => {
+  // Review submit authentication
+  const handleSubmit = async (newReview) => {
+    const loggedIn = await checkLogin();
+
+    if (!loggedIn) {
+      setOpen(false);
+      redirectToLogin(router, "add-review");
+      return;
+    }
+
     setReviews((prev) => [...prev, newReview]);
     setOpen(false);
 
@@ -466,14 +556,14 @@ export default function Review({
     <div ref={sectionRef} className="w-full min-w-0">
       {/* Heading */}
       <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
-      <Heading
-        headingImage={review}
-        buttonText={"+ Add a Review"}
-        onButtonClick={() => setOpen(true)}
-        leftImage={leftarrow}
-        rightImage={rightarrow}
-        scrollRef={productsRef}
-      />
+        <Heading
+          headingImage={review}
+          buttonText={checkingAuth ? "Checking..." : "+ Add a Review"}
+          onButtonClick={handleOpenReview}
+          leftImage={leftarrow}
+          rightImage={rightarrow}
+          scrollRef={productsRef}
+        />
       </div>
 
       {/* Horizontal Reviews */}

@@ -1,14 +1,11 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Cart from "./Cart";
-import { products } from "../app/Data/Products";
 import Vector from "../assets/Vector.png";
 import leftarrow from "../assets/leftarrow.png";
 import rightarrow from "../assets/rightarrow.png";
-
 
 const toSrc = (img) => (typeof img === "string" ? img : img?.src ?? "");
 const num = (v) => parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")) || 0;
@@ -88,7 +85,6 @@ function Row({ title, items, onPickProduct }) {
 
   if (!items || items.length === 0) return null;
 
-  /* Intercept click on any card or "Add to Cart" inside drawer so it never navigates away */
   const handleRowClickCapture = (e) => {
     const cardEl = e.target.closest("[data-drawer-product-id]");
     if (!cardEl) return;
@@ -197,15 +193,60 @@ export default function AddedToCartDrawer({
   onCartUpdate,
   initialDealsMode = false,
 }) {
-  // False = Existing initial UI; True = Deals & multi-item UI
   const [hasAddedFromDrawer, setHasAddedFromDrawer] =
     useState(initialDealsMode);
 
   const [showAllDeals, setShowAllDeals] = useState(false);
-  
 
-  const [featuredItem, setFeaturedItem] = useState(() => ({
-    id: product?.id ?? "initial-item",
+  // MongoDB se products load honge
+  const [products, setProducts] = useState([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchProducts = async () => {
+      try {
+        const response = await fetch("/api/products/get", {
+          signal: controller.signal,
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Products load nahi ho sake.");
+        }
+
+        const formattedProducts = (result.products || [])
+          .filter((item) => item.isActive !== false)
+          .map((item) => ({
+            ...item,
+            id: String(item._id || item.id),
+            _id: String(item._id || item.id),
+            image: item.image || item.images?.[0] || "",
+            images: Array.isArray(item.images) ? item.images : [],
+            price: item.price ?? 0,
+            oldPrice: item.oldPrice ?? item.price ?? 0,
+            rating: Number(item.rating || 0),
+            reviews: Number(item.reviews || 0),
+            stock: Number(item.stock || 0),
+            sellerId: item.sellerId ? String(item.sellerId) : null,
+            hutPass: item.hutPass || {},
+            buyOnce: item.buyOnce || {},
+            offers: Array.isArray(item.offers) ? item.offers : [],
+          }));
+
+        setProducts(formattedProducts);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("AddedToCartDrawer products fetch error:", error);
+        }
+      }
+    };
+
+    fetchProducts();
+    return () => controller.abort();
+  }, []);
+    const [featuredItem, setFeaturedItem] = useState(() => ({
+    id: product?.id ?? product?._id ?? "initial-item",
     name:
       product?.name ?? "Complete Chicken & Rice Adult Dry Dog Food, 12kg",
     image: toSrc(image ?? product?.image ?? product?.images?.[0]),
@@ -229,7 +270,7 @@ export default function AddedToCartDrawer({
 
     return [
       {
-        id: product?.id ?? "initial-item",
+        id: product?.id ?? product?._id ?? "initial-item",
         name:
           product?.name ?? "Complete Chicken & Rice Adult Dry Dog Food, 12kg",
         image: toSrc(image ?? product?.image ?? product?.images?.[0]),
@@ -247,7 +288,7 @@ export default function AddedToCartDrawer({
     const resolvedImg = toSrc(image ?? product?.image ?? product?.images?.[0]);
 
     const baseObj = {
-      id: product?.id ?? "initial-item",
+      id: product?.id ?? product?._id ?? "initial-item",
       name:
         product?.name ?? "Complete Chicken & Rice Adult Dry Dog Food, 12kg",
       image: resolvedImg,
@@ -276,7 +317,7 @@ export default function AddedToCartDrawer({
         plan,
       },
     ]);
-  }, [product?.id, qty, plan, image, initialDealsMode]);
+  }, [product?.id, product?._id, qty, plan, image, initialDealsMode]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -417,7 +458,7 @@ export default function AddedToCartDrawer({
     );
 
     return filtered.length ? filtered : list;
-  }, [featuredItem?.id]);
+  }, [products, featuredItem?.id]);
 
   const firstRowItems = pool.slice(0, 15);
   const secondRowItems = [...pool].reverse().slice(0, 15);
@@ -497,7 +538,7 @@ export default function AddedToCartDrawer({
             </div>
           </div>
 
-          {/* ================= MODE 1: EXISTING INITIAL UI ================= */}
+          {/* MODE 1: EXISTING INITIAL UI */}
           {!hasAddedFromDrawer ? (
             <>
               {/* Orange-Bordered Hut Pass Info Box */}
@@ -584,7 +625,7 @@ export default function AddedToCartDrawer({
               />
             </>
           ) : (
-            /* ================= MODE 2: DEALS & MULTI-ITEM UI ================= */
+            /* MODE 2: DEALS & MULTI-ITEM UI */
             <>
               <Row
                 title="New customers only: Spend £40+ to get 15% off + free shipping with code WELCOME"
