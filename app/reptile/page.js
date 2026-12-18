@@ -1,5 +1,5 @@
 import React from 'react'
-import Reptile from '../reptile'
+import Reptile from '../Reptile'
 
 export default function page() {
   return (
