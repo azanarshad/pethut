@@ -1,10 +1,13 @@
-
 "use client";
 
 import Link from "next/link";
-import React from "react";
+import React, { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import Stars from "../assets/Stars.png";
 import TransparentButton from "./TransparentButton";
+import { redirectToLogin } from "../lib/authRedirect";
+
+const PENDING_CART_KEY = "pethut-pending-cart-product";
 
 export default function Scart({
   id,
@@ -16,7 +19,84 @@ export default function Scart({
   image,
   onAddToCart,
 }) {
+  const router = useRouter();
   const isNew = category?.toUpperCase() === "NEW";
+  const hasResumedRef = useRef(false);
+
+  // Login ke baad pending product automatically add karo
+  useEffect(() => {
+    if (hasResumedRef.current || !id || !onAddToCart) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const resumeAction = params.get("resumeAction");
+
+    if (resumeAction !== "add-to-cart") return;
+
+    const pendingProductId = sessionStorage.getItem(PENDING_CART_KEY);
+
+    if (!pendingProductId || pendingProductId !== String(id)) return;
+
+    hasResumedRef.current = true;
+
+    sessionStorage.removeItem(PENDING_CART_KEY);
+
+    params.delete("resumeAction");
+
+    const remainingQuery = params.toString();
+
+    const cleanUrl =
+      window.location.pathname +
+      (remainingQuery ? `?${remainingQuery}` : "") +
+      window.location.hash;
+
+    window.history.replaceState({}, "", cleanUrl);
+
+    onAddToCart({
+      id,
+      name,
+      brand,
+      price,
+      rating,
+      category,
+      image,
+    });
+  }, [id, name, brand, price, rating, category, image, onAddToCart]);
+
+  // Login check before adding product
+  const handleAddToCartClick = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    try {
+      const response = await fetch("/api/auth/me", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data.loggedIn !== true || !data.user) {
+        sessionStorage.setItem(PENDING_CART_KEY, String(id));
+
+        redirectToLogin(router, "add-to-cart");
+        return;
+      }
+
+      onAddToCart?.({
+        id,
+        name,
+        brand,
+        price,
+        rating,
+        category,
+        image,
+      });
+    } catch (error) {
+      console.error("Login check failed:", error);
+      alert("Unable to verify your login. Please try again.");
+    }
+  };
 
   return (
     <Link href={`/product-detail/${id}`} className="block w-full">
@@ -85,20 +165,7 @@ export default function Scart({
 
               <TransparentButton
                 text="Add to Cart"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-
-                  onAddToCart?.({
-                    id,
-                    name,
-                    brand,
-                    price,
-                    rating,
-                    category,
-                    image,
-                  });
-                }}
+                onClick={handleAddToCartClick}
                 className="!w-[120px] !min-w-[120px] !max-w-[120px] !h-[28px] !px-2 !py-0 !rounded-full !text-[10px] !font-medium flex shrink-0 items-center justify-center whitespace-nowrap leading-none"
               />
             </div>

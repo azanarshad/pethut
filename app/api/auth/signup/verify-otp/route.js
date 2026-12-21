@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { SignJWT } from "jose";
 
 import connectDB from "../../../../../lib/mongodb";
 import User from "../../../../../models/Users";
@@ -128,24 +129,50 @@ export async function POST(request) {
       password: pendingSignup.password,
     });
 
+    // Automatically login user after successful verification
+const secret = process.env.JWT_SECRET;
+
+if (!secret) {
+  throw new Error("JWT_SECRET is not configured.");
+}
+
+const token = await new SignJWT({
+  userId: newUser._id.toString(),
+  role: newUser.role,
+})
+  .setProtectedHeader({ alg: "HS256" })
+  .setIssuedAt()
+  .setExpirationTime("7d")
+  .sign(new TextEncoder().encode(secret));
+
     // Delete pending signup data
     await PendingSignup.deleteOne({
       _id: pendingSignup._id,
     });
 
-    return NextResponse.json(
-      {
-        success: true,
-        message: "Email verified and account created successfully!",
-        user: {
-          id: newUser._id,
-          name: newUser.name,
-          email: newUser.email,
-        },
-      },
-      { status: 201 }
-    );
+    const response = NextResponse.json(
+  {
+    success: true,
+    message: "Email verified and account created successfully!",
+    user: {
+      id: newUser._id,
+      name: newUser.name,
+      email: newUser.email,
+      role: newUser.role,
+    },
+  },
+  { status: 201 }
+);
 
+response.cookies.set("token", token, {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  path: "/",
+  maxAge: 60 * 60 * 24 * 7,
+});
+
+return response;
   } catch (error) {
     console.error("Signup Verify OTP API Error:", error);
 

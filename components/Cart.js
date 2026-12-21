@@ -1,10 +1,13 @@
-
 "use client";
 
 import Link from "next/link";
-import React from "react";
+import React, { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import Stars from "../assets/Stars.png";
 import TransparentButton from "./TransparentButton";
+import { redirectToLogin } from "../lib/authRedirect";
+
+const PENDING_CART_KEY = "pethut-pending-cart-product";
 
 export default function Cart({
   id,
@@ -20,7 +23,86 @@ export default function Cart({
   onRemove,
   onAddToCart,
 }) {
+  const router = useRouter();
   const isNew = category?.toUpperCase() === "NEW";
+  const hasResumedRef = useRef(false);
+
+  // Login ke baad original product automatically add karo
+  useEffect(() => {
+    if (hasResumedRef.current || !id || !onAddToCart) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const resumeAction = params.get("resumeAction");
+
+    if (resumeAction !== "add-to-cart") return;
+
+    const pendingProductId = sessionStorage.getItem(PENDING_CART_KEY);
+
+    if (!pendingProductId || pendingProductId !== String(id)) return;
+
+    hasResumedRef.current = true;
+
+    // Pehle pending data remove karo taake duplicate add na ho
+    sessionStorage.removeItem(PENDING_CART_KEY);
+
+    // URL se resumeAction remove karo
+    params.delete("resumeAction");
+
+    const remainingQuery = params.toString();
+
+    const cleanUrl =
+      window.location.pathname +
+      (remainingQuery ? `?${remainingQuery}` : "") +
+      window.location.hash;
+
+    window.history.replaceState({}, "", cleanUrl);
+
+    // Existing cart drawer open karo
+    onAddToCart({
+      id,
+      name,
+      brand,
+      price,
+      image,
+    });
+  }, [id, name, brand, price, image, onAddToCart]);
+
+  // Add to Cart with login check
+  const handleAddToCartClick = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    try {
+      const response = await fetch("/api/auth/me", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data.loggedIn !== true || !data.user) {
+        // Product ID temporarily save karo
+        sessionStorage.setItem(PENDING_CART_KEY, String(id));
+
+        // Existing registration/login redirect system
+        redirectToLogin(router, "add-to-cart");
+        return;
+      }
+
+      // Logged-in user ke liye existing behavior
+      onAddToCart?.({
+        id,
+        name,
+        brand,
+        price,
+        image,
+      });
+    } catch (error) {
+      console.error("Login check failed:", error);
+      alert("Unable to verify your login. Please try again.");
+    }
+  };
 
   return (
     <Link
@@ -117,18 +199,7 @@ export default function Cart({
           >
             <TransparentButton
               text="Add to Cart"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-
-                onAddToCart?.({
-                  id,
-                  name,
-                  brand,
-                  price,
-                  image,
-                });
-              }}
+              onClick={handleAddToCartClick}
               className={`flex h-[30px] w-full items-center justify-center rounded-full px-2 py-0 text-[11px] font-medium leading-none !mt-0 ${buttonClassName}`}
             />
           </div>

@@ -2,20 +2,27 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Stars from "../assets/Stars.png";
 import BoldButton from "@/components/BoldButton";
 import Scart from "./Scart";
 import HutPassModal from "./HutPassModal";
 import AddedToCartDrawer from "./AddedToCartDrawer";
+import { redirectToLogin } from "../lib/authRedirect";
 
-const toSrc = (img) => (typeof img === "string" ? img : img?.src ?? "");
+const PENDING_CART_KEY = "pethut-pending-cart-product";
+const PENDING_DETAILS_KEY = "pethut-pending-product-details";
+
+const toSrc = (img) =>
+  typeof img === "string" ? img : img?.src ?? "";
 
 const num = (v) =>
   parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")) || 0;
 
 const money = (v) => {
   if (v === undefined || v === null || v === "") return "£--.--";
+
   const str = String(v).trim();
   return str.startsWith("£") ? str : `£${str}`;
 };
@@ -43,11 +50,13 @@ const Radio = ({ active }) => (
       active ? "border-primary" : "border-gray-300"
     }`}
   >
-    {active && <span className="h-2 w-2 rounded-full bg-primary" />}
+    {active && (
+      <span className="h-2 w-2 rounded-full bg-primary" />
+    )}
   </span>
 );
 
-/* Chhote icons (orange outline) */
+/* Small orange outline icons */
 const Icon = ({ d, children }) => (
   <svg
     viewBox="0 0 24 24"
@@ -70,7 +79,10 @@ const BENEFIT_ICONS = [
     <rect x="3" y="5" width="18" height="16" rx="2" />
     <path d="M3 10h18M8 3v4M16 3v4" />
   </Icon>,
-  <Icon key="c" d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" />,
+  <Icon
+    key="c"
+    d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"
+  />,
 ];
 
 const OfferIcon = () => (
@@ -88,9 +100,13 @@ const OfferIcon = () => (
 );
 
 export default function Product({ product }) {
+  const router = useRouter();
+
   const sizes = product?.sizes ?? [];
   const flavours = product?.flavours ?? [];
-  const images = product?.images ?? (product?.image ? [product.image] : []);
+  const images =
+    product?.images ?? (product?.image ? [product.image] : []);
+
   const hutPass = product?.hutPass ?? {};
   const buyOnce = product?.buyOnce ?? {};
 
@@ -115,9 +131,9 @@ export default function Product({ product }) {
 
   // Similar products from MongoDB
   const [similarProducts, setSimilarProducts] = useState([]);
-
   const [similarLoading, setSimilarLoading] = useState(true);
 
+  // Fetch similar products
   useEffect(() => {
     const controller = new AbortController();
 
@@ -132,7 +148,9 @@ export default function Product({ product }) {
         const data = await response.json();
 
         if (!response.ok || !data.success) {
-          throw new Error(data.message || "Similar products could not load.");
+          throw new Error(
+            data.message || "Similar products could not load."
+          );
         }
 
         setSimilarProducts(data.products || []);
@@ -152,10 +170,13 @@ export default function Product({ product }) {
     return () => controller.abort();
   }, []);
 
-  // Product change hone par sab reset
+  // Reset selections when product changes
   useEffect(() => {
     setSize(product?.defaultSize ?? product?.sizes?.[0] ?? "");
-    setFlavour(product?.defaultFlavour ?? product?.flavours?.[0] ?? "");
+    setFlavour(
+      product?.defaultFlavour ?? product?.flavours?.[0] ?? ""
+    );
+
     setPlan("once");
     setQty(1);
     setLiked(false);
@@ -165,10 +186,80 @@ export default function Product({ product }) {
     setInitialDealsMode(false);
   }, [productId]);
 
-  // Similar product find karna - MongoDB se
+  // Restore pending purchase after login
+  useEffect(() => {
+    if (!productId) return;
+
+    const params = new URLSearchParams(window.location.search);
+
+    if (params.get("resumeAction") !== "add-to-cart") return;
+
+    const pendingProductId = sessionStorage.getItem(PENDING_CART_KEY);
+
+    if (pendingProductId !== String(productId)) return;
+
+    const savedDetails = sessionStorage.getItem(PENDING_DETAILS_KEY);
+
+    if (!savedDetails) return;
+
+    try {
+      const details = JSON.parse(savedDetails);
+
+      if (details.id !== String(productId)) return;
+
+      // Remove pending data
+      sessionStorage.removeItem(PENDING_CART_KEY);
+      sessionStorage.removeItem(PENDING_DETAILS_KEY);
+
+      // Remove resumeAction from URL
+      params.delete("resumeAction");
+
+      const query = params.toString();
+
+      const cleanUrl =
+        window.location.pathname +
+        (query ? `?${query}` : "") +
+        window.location.hash;
+
+      window.history.replaceState({}, "", cleanUrl);
+
+      // Restore previous selections
+      setSize(
+        details.size ?? product?.defaultSize ?? sizes[0] ?? ""
+      );
+
+      setFlavour(
+        details.flavour ??
+          product?.defaultFlavour ??
+          flavours[0] ??
+          ""
+      );
+
+      setPlan(details.plan ?? "once");
+      setQty(details.qty ?? 1);
+
+      if (details.purchaseAction === "hutpass") {
+        setPlan("hutpass");
+        setShowHutPass(true);
+      } else {
+        setPlan("once");
+        setInitialDealsMode(true);
+        setShowAdded(true);
+      }
+    } catch (error) {
+      console.error("Pending product restore error:", error);
+
+      sessionStorage.removeItem(PENDING_CART_KEY);
+      sessionStorage.removeItem(PENDING_DETAILS_KEY);
+    }
+  }, [productId]);
+
+  // Find similar product from MongoDB
   const similarItem = useMemo(() => {
     const candidates = similarProducts.filter(
-      (item) => getProductId(item) !== productId && item.isActive !== false
+      (item) =>
+        getProductId(item) !== productId &&
+        item.isActive !== false
     );
 
     if (!candidates.length) return null;
@@ -251,13 +342,16 @@ export default function Product({ product }) {
     buyOnce.oldPrice ??
     buyOnce.compareAt ??
     product?.oldPrice ??
-    (comparePriceNum > 0 ? money(comparePriceNum.toFixed(2)) : "£27.99");
+    (comparePriceNum > 0
+      ? money(comparePriceNum.toFixed(2))
+      : "£27.99");
 
   const activeUnitPrice =
     plan === "hutpass"
       ? hutPass.thisOrder ?? product?.price
       : buyOnce.price ?? product?.price;
 
+  // Add product to cart
   const addToCart = (hutPassChoice) => {
     const cartItem = {
       id: productId,
@@ -275,24 +369,101 @@ export default function Product({ product }) {
     console.log("Product added:", cartItem);
   };
 
-  // Buy Once ya Hut Pass button
-  const handleButton = () => {
+  // Login verification for both purchase options
+  const checkLoginBeforePurchase = async (purchaseAction) => {
+    try {
+      const response = await fetch("/api/auth/me", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+
+      const data = await response.json();
+
+      if (
+        response.ok &&
+        data.loggedIn === true &&
+        data.user
+      ) {
+        return true;
+      }
+
+      // Save product ID and selected options temporarily
+      sessionStorage.setItem(
+        PENDING_CART_KEY,
+        String(productId)
+      );
+
+      sessionStorage.setItem(
+        PENDING_DETAILS_KEY,
+        JSON.stringify({
+          id: String(productId),
+          size,
+          flavour,
+          plan,
+          qty,
+          purchaseAction,
+        })
+      );
+
+      // Redirect to existing registration/login system
+      redirectToLogin(router, "add-to-cart");
+
+      return false;
+    } catch (error) {
+      console.error("Login check failed:", error);
+
+      alert("Unable to verify your login. Please try again.");
+
+      return false;
+    }
+  };
+
+  // Buy Once or Hut Pass button
+  const handleButton = async () => {
     if (plan === "hutpass") {
+      const isLoggedIn =
+        await checkLoginBeforePurchase("hutpass");
+
+      if (!isLoggedIn) return;
+
       setShowHutPass(true);
     } else {
+      const isLoggedIn =
+        await checkLoginBeforePurchase("buy-once");
+
+      if (!isLoggedIn) return;
+
       addToCart();
+
       setInitialDealsMode(true);
       setShowAdded(true);
     }
   };
 
-  // Hut Pass modal se selection handle karna
-  const handleHutPassContinue = (choice) => {
+  // Hut Pass modal selection
+  const handleHutPassContinue = async (choice) => {
     if (choice === "new") {
+      const isLoggedIn =
+        await checkLoginBeforePurchase("hutpass");
+
+      if (!isLoggedIn) return;
+
       addToCart(choice);
+
       setInitialDealsMode(false);
       setShowAdded(true);
     }
+  };
+
+  // Hut Pass details also require login
+  const handleHutPassDetails = async () => {
+    const isLoggedIn =
+      await checkLoginBeforePurchase("hutpass");
+
+    if (!isLoggedIn) return;
+
+    setShowHutPass(true);
   };
 
   const mainImg = toSrc(images[activeImg]);
@@ -400,7 +571,8 @@ export default function Product({ product }) {
           </p>
 
           <h1 className="mt-1 break-words text-xl font-extrabold leading-snug text-gray-900 sm:text-2xl">
-            {product?.name ?? "Complete Chicken & Rice Adult Dry Dog Food"}
+            {product?.name ??
+              "Complete Chicken & Rice Adult Dry Dog Food"}
           </h1>
 
           <p className="mt-2 break-words text-xs leading-relaxed text-gray-500 sm:text-[13px]">
@@ -414,6 +586,7 @@ export default function Product({ product }) {
               alt="Rating"
               className="h-auto w-[64px] shrink-0 object-contain"
             />
+
             <span className="text-[11px] text-gray-400">
               {product?.rating ?? "(2 Reviews)"}
             </span>
@@ -421,14 +594,19 @@ export default function Product({ product }) {
 
           {product?.badge && (
             <div className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-md border border-amber-200 bg-[#FFF8EC] px-3 py-1.5 text-[10px] font-semibold tracking-wide text-amber-800">
-              <span className="break-words">{product.badge}</span>
+              <span className="break-words">
+                {product.badge}
+              </span>
             </div>
           )}
 
           {sizes.length > 0 && (
             <div className="mt-5">
               <p className="text-xs text-gray-600">
-                Size: <strong className="font-bold text-gray-900">{size}</strong>
+                Size:{" "}
+                <strong className="font-bold text-gray-900">
+                  {size}
+                </strong>
               </p>
 
               <div className="mt-2 flex flex-wrap gap-2">
@@ -448,7 +626,9 @@ export default function Product({ product }) {
             <div className="mt-5">
               <p className="break-words text-xs text-gray-600">
                 Flavour:{" "}
-                <strong className="font-bold text-gray-900">{flavour}</strong>
+                <strong className="font-bold text-gray-900">
+                  {flavour}
+                </strong>
               </p>
 
               <div className="mt-2 flex flex-wrap gap-2">
@@ -467,6 +647,7 @@ export default function Product({ product }) {
 
         {/* RIGHT: Purchase Options */}
         <div className="flex min-w-0 max-w-full flex-col gap-3 md:col-span-2 lg:col-span-1">
+
           {/* Hut Pass Card */}
           <div
             role="button"
@@ -486,10 +667,15 @@ export default function Product({ product }) {
           >
             <div className="flex flex-wrap items-center gap-1.5">
               <Radio active={plan === "hutpass"} />
-              <span className="text-sm font-bold text-gray-900">Hut Pass</span>
+
+              <span className="text-sm font-bold text-gray-900">
+                Hut Pass
+              </span>
+
               <span className="text-[11px] text-gray-400">
                 · Easy, repeat deliveries
               </span>
+
               <span
                 title="Repeat deliveries with automatic savings"
                 className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-gray-300 text-[9px] font-semibold text-gray-400"
@@ -516,7 +702,7 @@ export default function Product({ product }) {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                setShowHutPass(true);
+                handleHutPassDetails();
               }}
               className="mt-1 inline-block text-[11px] font-semibold text-primary underline"
             >
@@ -535,7 +721,10 @@ export default function Product({ product }) {
                 {benefits.map((b, i) => (
                   <li key={i} className="flex items-center gap-2">
                     {BENEFIT_ICONS[i % BENEFIT_ICONS.length]}
-                    <span className="min-w-0 break-words">{b}</span>
+
+                    <span className="min-w-0 break-words">
+                      {b}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -561,13 +750,17 @@ export default function Product({ product }) {
           >
             <div className="flex items-center gap-2">
               <Radio active={plan === "once"} />
-              <span className="text-xs font-medium text-gray-700">Buy once</span>
+
+              <span className="text-xs font-medium text-gray-700">
+                Buy once
+              </span>
             </div>
 
             <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
               <span className="text-xl font-extrabold text-gray-900">
                 {money(buyOnce.price ?? product?.price)}
               </span>
+
               <span className="text-[11px] text-gray-400">
                 ({buyOnce.unit ?? "£0.75/oz"})
               </span>
@@ -577,6 +770,7 @@ export default function Product({ product }) {
               <strong className="font-bold text-gray-800">
                 {buyOnceSaveText}
               </strong>{" "}
+
               <span className="text-gray-400 line-through">
                 {money(buyOnceStrikePrice)}
               </span>
@@ -588,8 +782,10 @@ export default function Product({ product }) {
             {offers.map((offer, i) => (
               <p key={i} className="flex items-start gap-2">
                 <OfferIcon />
+
                 <span className="min-w-0 break-words">
                   {offer.text}{" "}
+
                   {offer.link && (
                     <Link
                       href={offer.href ?? "/deals"}
@@ -623,14 +819,18 @@ export default function Product({ product }) {
                 <div className="mt-1.5 flex w-28 items-center justify-between rounded-md border border-gray-200 bg-white px-2.5 py-1.5">
                   <button
                     type="button"
-                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    onClick={() =>
+                      setQty((q) => Math.max(1, q - 1))
+                    }
                     className="px-1 text-sm font-semibold leading-none text-gray-500 hover:text-gray-900"
                     aria-label="Decrease quantity"
                   >
                     −
                   </button>
 
-                  <span className="text-xs font-bold text-gray-900">{qty}</span>
+                  <span className="text-xs font-bold text-gray-900">
+                    {qty}
+                  </span>
 
                   <button
                     type="button"
@@ -659,7 +859,11 @@ export default function Product({ product }) {
 
             <div className="mt-3.5 w-full max-w-full [&>*]:max-w-full [&_button]:w-full [&_button]:rounded-full">
               <BoldButton
-                text={plan === "hutpass" ? "Set Up Hut Pass" : "Add to Cart"}
+                text={
+                  plan === "hutpass"
+                    ? "Set Up Hut Pass"
+                    : "Add to Cart"
+                }
                 onClick={handleButton}
               />
             </div>
@@ -684,7 +888,10 @@ export default function Product({ product }) {
                     price={similarItem.price}
                     rating={similarItem.rating}
                     category="Sponsored"
-                    image={similarItem.images?.[0] ?? similarItem.image}
+                    image={
+                      similarItem.images?.[0] ??
+                      similarItem.image
+                    }
                   />
                 </Link>
               </div>

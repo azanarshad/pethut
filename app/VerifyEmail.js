@@ -9,28 +9,100 @@ import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import delivery from "../assets/delivery.png";
 
+const ALLOWED_ACTIONS = ["add-review", "add-question", "add-to-cart",];
+
 export default function VerifyEmail() {
   const router = useRouter();
 
   const [email, setEmail] = useState("");
+  const [purpose, setPurpose] = useState("signup");
+  const [nextUrl, setNextUrl] = useState("/");
   const [code, setCode] = useState(["", "", "", "", "", ""]);
   const [error, setError] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(60);
 
   const inputRefs = useRef([]);
 
-  // URL se email receive karna
+  // URL se email, purpose aur redirect receive karna
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+
     const queryEmail = params.get("email");
+    const queryPurpose = params.get("purpose");
+    const queryNext = params.get("next");
+    const queryAction = params.get("action");
+
+    if (queryPurpose === "login" || queryPurpose === "signup") {
+      setPurpose(queryPurpose);
+    }
 
     if (queryEmail) {
       setEmail(queryEmail.trim().toLowerCase());
     } else {
-      setError("Email address missing. Please sign up again.");
+      setError("Email address missing. Please try again.");
     }
+
+    // Safe internal redirect only
+    let redirectUrl = "/";
+
+    if (
+      queryNext &&
+      queryNext.startsWith("/") &&
+      !queryNext.startsWith("//") &&
+      !queryNext.startsWith("/\\")
+    ) {
+      try {
+        const targetUrl = new URL(
+          queryNext,
+          window.location.origin
+        );
+
+        if (targetUrl.origin === window.location.origin) {
+          redirectUrl =
+            targetUrl.pathname +
+            targetUrl.search +
+            targetUrl.hash;
+        }
+      } catch (err) {
+        console.error("Invalid redirect URL:", err);
+      }
+    }
+
+    // Signup aur login dono mein requested action preserve karna
+    if (ALLOWED_ACTIONS.includes(queryAction)) {
+      try {
+        const targetUrl = new URL(
+          redirectUrl,
+          window.location.origin
+        );
+
+        targetUrl.searchParams.set("resumeAction", queryAction);
+
+        redirectUrl =
+          targetUrl.pathname +
+          targetUrl.search +
+          targetUrl.hash;
+      } catch (err) {
+        console.error("Action redirect error:", err);
+      }
+    }
+
+    setNextUrl(redirectUrl);
   }, []);
+
+  // Resend countdown
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+
+    const timer = setTimeout(() => {
+      setResendCooldown((prev) => prev - 1);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const getImgSrc = (img) =>
     typeof img === "object" && img?.src ? img.src : img;
@@ -82,7 +154,19 @@ export default function VerifyEmail() {
     }
   };
 
-  // Backend OTP verification API
+  // Correct verification API select karna
+  const verifyApi =
+    purpose === "login"
+      ? "/api/auth/login/verify-otp"
+      : "/api/auth/signup/verify-otp";
+
+  // Correct resend API select karna
+  const resendApi =
+    purpose === "login"
+      ? "/api/auth/login/resend-otp"
+      : "/api/auth/signup/resend-otp";
+
+  // OTP verification API
   const handleVerifySubmit = async (e) => {
     e.preventDefault();
 
@@ -92,7 +176,7 @@ export default function VerifyEmail() {
     const enteredOtp = code.join("");
 
     if (!email) {
-      setError("Email address is missing. Please sign up again.");
+      setError("Email address is missing. Please try again.");
       return;
     }
 
@@ -104,13 +188,13 @@ export default function VerifyEmail() {
     try {
       setLoading(true);
 
-      const response = await fetch("/api/auth/signup/verify-otp", {
+      const response = await fetch(verifyApi, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          email: email,
+          email,
           otp: enteredOtp,
         }),
       });
@@ -123,16 +207,16 @@ export default function VerifyEmail() {
       }
 
       setStatusMsg(
-        data.message || "Email verified and account created successfully!"
+        data.message || "Verification successful!"
       );
 
       setCode(["", "", "", "", "", ""]);
 
-      // Account create hone ke baad login page par bhejna
+      // Successful verification ke baad original page par redirect
       setTimeout(() => {
-        router.replace("/register");
-      }, 1500);
-
+        router.replace(nextUrl || "/");
+        router.refresh();
+      }, 1000);
     } catch (err) {
       console.error("OTP Verification Error:", err);
       setError("Something went wrong. Please try again.");
@@ -141,17 +225,62 @@ export default function VerifyEmail() {
     }
   };
 
-  // Different email ke liye signup page par wapas jana
-  const handleUseDifferentEmail = () => {
-    router.push("/register");
+  // Signup/Login Resend OTP API
+  const handleResendCode = async () => {
+    if (!email || resendLoading || resendCooldown > 0) return;
+
+    setError("");
+    setStatusMsg("");
+
+    try {
+      setResendLoading(true);
+
+      const response = await fetch(resendApi, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 429) {
+          setResendCooldown(
+            Number(data.resendAfter) ||
+              Number(data.message?.match(/\d+/)?.[0]) ||
+              60
+          );
+        }
+
+        setError(data.message || "Unable to resend OTP.");
+        return;
+      }
+
+      setCode(["", "", "", "", "", ""]);
+      setResendCooldown(data.resendAfter || 60);
+
+      setStatusMsg(
+        data.message || "A new OTP has been sent to your email."
+      );
+
+      inputRefs.current[0]?.focus();
+    } catch (err) {
+      console.error("Resend OTP Error:", err);
+      setError("Unable to resend OTP. Please try again.");
+    } finally {
+      setResendLoading(false);
+    }
   };
 
-  // OTP resend abhi backend endpoint banne ke baad connect hoga
-  const handleResendCode = () => {
-    setError(
-      "Resend OTP is not available yet. Please return to signup and request a new code."
-    );
-    setStatusMsg("");
+  // Different email ke liye register page par wapas jana
+  const handleUseDifferentEmail = () => {
+    const params = new URLSearchParams();
+
+    params.set("email", email);
+
+    router.push(`/register?${params.toString()}`);
   };
 
   return (
@@ -188,10 +317,13 @@ export default function VerifyEmail() {
             </h1>
 
             <p className="text-[11px] sm:text-[12px] text-[#6B7280] mt-1.5 leading-relaxed">
-              We sent a 6-digit code to{" "}
+              {purpose === "login"
+                ? "Enter the login verification code sent to"
+                : "We sent a 6-digit code to"}{" "}
               <span className="font-medium text-[#374151]">
                 {email || "your email"}
-              </span>.
+              </span>
+              .
             </p>
           </div>
 
@@ -247,7 +379,7 @@ export default function VerifyEmail() {
             <button
               type="button"
               onClick={handleUseDifferentEmail}
-              disabled={loading}
+              disabled={loading || resendLoading}
               className="w-full h-10 sm:h-11 rounded-lg bg-[#F9FAFB] hover:bg-[#F3F4F6] border border-gray-200/80 text-[#374151] text-[12px] sm:text-[13px] font-medium transition cursor-pointer mt-2.5 disabled:opacity-60"
             >
               Use a different Email
@@ -260,10 +392,19 @@ export default function VerifyEmail() {
             <button
               type="button"
               onClick={handleResendCode}
-              disabled={loading}
-              className="font-semibold text-[#F58220] hover:underline disabled:opacity-60 cursor-pointer"
+              disabled={
+                !email ||
+                loading ||
+                resendLoading ||
+                resendCooldown > 0
+              }
+              className="font-semibold text-[#F58220] hover:underline disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
             >
-              Resend
+              {resendLoading
+                ? "Sending..."
+                : resendCooldown > 0
+                  ? `Resend in ${resendCooldown}s`
+                  : "Resend"}
             </button>
           </p>
         </div>

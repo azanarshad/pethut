@@ -1,100 +1,134 @@
-
 import { NextResponse } from "next/server";
+import { randomInt } from "crypto";
+import bcrypt from "bcryptjs";
+
 import connectDB from "../../../../lib/mongodb";
 import User from "../../../../models/Users";
-import bcrypt from "bcryptjs";
-import { SignJWT } from "jose";
+import PendingLogin from "../../../../models/PendingLogin";
+import { sendOtpEmail } from "../../../../lib/mailer";
 
 export async function POST(request) {
   try {
-    // 1. Frontend se email aur password receive karo
     const { email, password } = await request.json();
 
-    // 2. Empty fields check karo
     if (!email || !password) {
       return NextResponse.json(
         { message: "Email and password are required." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // 3. MongoDB connect karo
     await connectDB();
 
-    // 4. Email se user find karo
+    // Find user
     const user = await User.findOne({ email: cleanEmail });
 
     if (!user) {
       return NextResponse.json(
         { message: "Invalid email or password." },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
-    // 5. Password verify karo
-    const isPasswordCorrect = await bcrypt.compare(
-      password,
-      user.password
-    );
+    // Verify password
+    const isPasswordCorrect = await bcrypt.compare(password, user.password);
 
     if (!isPasswordCorrect) {
       return NextResponse.json(
         { message: "Invalid email or password." },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
-    // 6. JWT secret load karo
-    const secret = process.env.JWT_SECRET;
-
-    if (!secret) {
-      throw new Error("JWT_SECRET is missing.");
+    if (!user || !user.password) {
+      return NextResponse.json(
+        { success: false, message: "Invalid email or password" },
+        { status: 401 },
+      );
     }
 
-    const secretKey = new TextEncoder().encode(secret);
-
-    // 7. JWT token create karo
-    const token = await new SignJWT({
-      userId: user._id.toString(),
-      role: user.role,
-    })
-      .setProtectedHeader({ alg: "HS256" })
-      .setIssuedAt()
-      .setExpirationTime("7d")
-      .sign(secretKey);
-
-    // 8. Response aur secure cookie set karo
-    const response = NextResponse.json(
-      {
-        message: "Login successful!",
-        user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-        },
-      },
-      { status: 200 }
-    );
-
-    response.cookies.set("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
+    // Check existing OTP cooldown
+    const existingPending = await PendingLogin.findOne({
+      email: cleanEmail,
     });
 
-    return response;
+    if (existingPending?.otpSentAt) {
+      const secondsSinceLastOtp =
+        (Date.now() - new Date(existingPending.otpSentAt).getTime()) / 1000;
 
+      if (secondsSinceLastOtp < 60) {
+        const remainingSeconds = Math.ceil(60 - secondsSinceLastOtp);
+
+        return NextResponse.json(
+          {
+            success: true,
+            requiresVerification: true,
+            email: cleanEmail,
+            message: "A login verification code has already been sent.",
+            resendAfter: remainingSeconds,
+          },
+          { status: 200 },
+        );
+      }
+    }
+
+    // Generate OTP
+    const otp = randomInt(100000, 1000000).toString();
+    const otpHash = await bcrypt.hash(otp, 12);
+
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    const otpSentAt = new Date();
+
+    await PendingLogin.findOneAndUpdate(
+      { email: cleanEmail },
+      {
+        email: cleanEmail,
+        otpHash,
+        expiresAt,
+        otpSentAt,
+        attempts: 0,
+      },
+      {
+        upsert: true,
+        new: true,
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      },
+    );
+
+    // Send login OTP email
+    try {
+      await sendOtpEmail(cleanEmail, otp, "login");
+    } catch (emailError) {
+      console.error("Login OTP Email Error:", emailError);
+
+      await PendingLogin.deleteOne({ email: cleanEmail });
+
+      return NextResponse.json(
+        { message: "Unable to send verification email. Please try again." },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        requiresVerification: true,
+        email: cleanEmail,
+        message: "Login verification code sent to your email.",
+        expiresIn: 300,
+        resendAfter: 60,
+      },
+      { status: 200 },
+    );
   } catch (error) {
     console.error("Login API Error:", error);
 
     return NextResponse.json(
       { message: "Something went wrong. Please try again." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

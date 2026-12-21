@@ -17,10 +17,20 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Google-only users may not have a password.
     password: {
       type: String,
-      required: true,
       minlength: 6,
+      required: function () {
+        return !this.googleId;
+      },
+    },
+
+    // Google's stable account identifier.
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
     },
 
     role: {
@@ -29,9 +39,7 @@ const userSchema = new mongoose.Schema(
       default: "customer",
     },
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true }
 );
 
 const User =
