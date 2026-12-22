@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { UserRound } from "lucide-react";
 
 import png2 from "../assets/png 2.jpg";
 import Group15 from "../assets/Group 15.png";
@@ -30,58 +31,74 @@ export default function Navbar() {
   // Authentication state
   const [loggedIn, setLoggedIn] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
-  const [loggingOut, setLoggingOut] = useState(false);
 
-  // Check login session
+  // User profile image
+  const [profileImage, setProfileImage] = useState("");
+
+  // Check login session and fetch profile image
   useEffect(() => {
+    let cancelled = false;
+
     const checkSession = async () => {
       try {
         const response = await fetch("/api/auth/me", {
           method: "GET",
+          credentials: "include",
           cache: "no-store",
         });
 
         const data = await response.json();
 
-        setLoggedIn(data.loggedIn === true);
+        if (!response.ok || data.loggedIn !== true) {
+          if (!cancelled) {
+            setLoggedIn(false);
+            setProfileImage("");
+          }
+          return;
+        }
+
+        if (!cancelled) {
+          setLoggedIn(true);
+        }
+
+        // Fetch logged-in user's profile details
+        const profileResponse = await fetch("/api/profile", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
+
+        const profileData = await profileResponse.json();
+
+        if (!cancelled) {
+          if (profileResponse.ok && profileData.success) {
+            setProfileImage(
+              profileData.user?.profileImage || ""
+            );
+          } else {
+            setProfileImage("");
+          }
+        }
       } catch (error) {
-        console.error("Session Check Error:", error);
-        setLoggedIn(false);
+        console.error("Navbar Session Check Error:", error);
+
+        if (!cancelled) {
+          setLoggedIn(false);
+          setProfileImage("");
+        }
       } finally {
-        setAuthLoading(false);
+        if (!cancelled) {
+          setAuthLoading(false);
+        }
       }
     };
 
     checkSession();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  // Logout function
-  const handleLogout = async () => {
-    try {
-      setLoggingOut(true);
-
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Logout failed.");
-      }
-
-      setLoggedIn(false);
-      setMenuOpen(false);
-
-      router.push("/");
-      router.refresh();
-    } catch (error) {
-      console.error("Logout Error:", error);
-      alert("Unable to logout. Please try again.");
-    } finally {
-      setLoggingOut(false);
-    }
-  };
 
   // Load cart
   useEffect(() => {
@@ -106,10 +123,14 @@ export default function Navbar() {
     window.addEventListener("pethut-cart-updated", handleCartUpdate);
 
     return () => {
-      window.removeEventListener("pethut-cart-updated", handleCartUpdate);
+      window.removeEventListener(
+        "pethut-cart-updated",
+        handleCartUpdate
+      );
     };
   }, []);
 
+  // Search
   const handleSearch = (e) => {
     e.preventDefault();
 
@@ -121,19 +142,49 @@ export default function Navbar() {
     router.push(`/shop?q=${encodeURIComponent(search.trim())}`);
   };
 
+  // Open Cart
   const openCart = () => {
     setMenuOpen(false);
     setCartOpen(true);
   };
 
+  // Cart Count
   const cartCount = cartItems.reduce(
     (total, item) => total + (item.qty || 1),
     0
   );
 
+  // Profile Image Component
+  const ProfileButton = ({ mobile = false }) => {
+    return (
+      <Link
+        href="/account"
+        onClick={() => {
+          if (mobile) setMenuOpen(false);
+        }}
+        aria-label="My Profile"
+        title="My Profile"
+        className={`flex items-center justify-center overflow-hidden rounded-full border border-primary text-primary transition hover:bg-secondary ${
+          mobile ? "h-11 w-11" : "h-10 w-10"
+        }`}
+      >
+        {profileImage ? (
+          <img
+            src={profileImage}
+            alt="My Profile"
+            className="h-full w-full rounded-full object-cover"
+          />
+        ) : (
+          <UserRound size={23} />
+        )}
+      </Link>
+    );
+  };
+
   return (
     <main>
       <nav className="sticky top-0 z-50 w-full bg-white shadow-md px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 py-4">
+
         <div className="max-w-7xl mx-auto flex flex-wrap lg:flex-nowrap items-center justify-between gap-4">
 
           {/* Logo */}
@@ -151,6 +202,7 @@ export default function Navbar() {
 
           {/* Search Bar */}
           <div className="relative order-3 lg:order-none w-full lg:flex-1 lg:max-w-xs lg:mx-3">
+
             <form
               onSubmit={handleSearch}
               className="bg-secondary rounded-full px-3 py-1.5 flex items-center gap-2"
@@ -179,6 +231,7 @@ export default function Navbar() {
             {/* Search Result */}
             {search.trim() !== "" && showSearchResults && (
               <div className="absolute top-full left-0 mt-2 z-[60] w-full rounded-xl bg-white shadow-lg border border-gray-100 overflow-hidden">
+
                 <Link
                   href={`/shop?q=${encodeURIComponent(search.trim())}`}
                   onClick={() => {
@@ -189,6 +242,7 @@ export default function Navbar() {
                 >
                   Search for &ldquo;{search}&rdquo;
                 </Link>
+
               </div>
             )}
           </div>
@@ -206,6 +260,7 @@ export default function Navbar() {
                 alt=""
                 className="w-5 h-5 object-contain"
               />
+
               <span className="text-sm font-medium text-gray-700">
                 Hutpass
               </span>
@@ -221,6 +276,7 @@ export default function Navbar() {
                 alt=""
                 className="w-5 h-5 object-contain"
               />
+
               <span className="text-sm font-medium text-gray-700">
                 Favourite
               </span>
@@ -237,6 +293,7 @@ export default function Navbar() {
                 alt=""
                 className="w-5 h-5 object-contain"
               />
+
               <span className="text-sm font-medium text-gray-700">
                 Cart
               </span>
@@ -249,24 +306,19 @@ export default function Navbar() {
             </button>
           </div>
 
-          {/* Desktop Login / Logout */}
-          <div className="hidden sm:block">
+          {/* Desktop Login / Profile */}
+          <div className="hidden sm:flex items-center">
+
             {!authLoading && (
               loggedIn ? (
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                  className="rounded-full border border-primary px-5 py-2 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white disabled:opacity-60"
-                >
-                  {loggingOut ? "Logging Out..." : "Logout"}
-                </button>
+                <ProfileButton />
               ) : (
                 <Link href="/register">
                   <TransparentButton text="Sign Up" />
                 </Link>
               )
             )}
+
           </div>
 
           {/* Mobile Menu Icon */}
@@ -279,6 +331,7 @@ export default function Navbar() {
           >
             {menuOpen ? "✕" : "☰"}
           </button>
+
         </div>
 
         {/* Mobile Menu */}
@@ -296,6 +349,7 @@ export default function Navbar() {
                 alt=""
                 className="w-5 h-5 object-contain"
               />
+
               <span>Hutpass</span>
             </Link>
 
@@ -310,6 +364,7 @@ export default function Navbar() {
                 alt=""
                 className="w-5 h-5 object-contain"
               />
+
               <span>Favourite</span>
             </Link>
 
@@ -324,6 +379,7 @@ export default function Navbar() {
                 alt=""
                 className="w-5 h-5 object-contain"
               />
+
               <span>Cart</span>
 
               {cartCount > 0 && (
@@ -333,18 +389,12 @@ export default function Navbar() {
               )}
             </button>
 
-            {/* Mobile Login / Logout */}
+            {/* Mobile Login / Profile */}
             <div className="sm:hidden">
+
               {!authLoading && (
                 loggedIn ? (
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    disabled={loggingOut}
-                    className="w-full rounded-full border border-primary px-5 py-3 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white disabled:opacity-60"
-                  >
-                    {loggingOut ? "Logging Out..." : "Logout"}
-                  </button>
+                  <ProfileButton mobile />
                 ) : (
                   <Link
                     href="/register"
@@ -354,14 +404,17 @@ export default function Navbar() {
                   </Link>
                 )
               )}
+
             </div>
 
-            {/* Choose Menu inside Navbar */}
+            {/* Choose Menu */}
             <div className="border-t border-gray-200 pt-3">
               <Choose insideMobileMenu />
             </div>
+
           </div>
         )}
+
       </nav>
 
       {/* Navbar Cart Drawer */}
@@ -372,6 +425,7 @@ export default function Navbar() {
           onCartChange={setCartItems}
         />
       )}
+
     </main>
   );
 }

@@ -8,7 +8,6 @@ import Multibanner from "@/components/Multibanner";
 import Product from "@/components/Product";
 import Line from "@/components/Line";
 import ProductDetailTabs from "@/components/ProductDetailTabs";
-import Review from "@/components/Review";
 import Footer from "@/components/Footer";
 
 export default function ProductDetail({ product }) {

@@ -4,32 +4,13 @@
 import { createPortal } from "react-dom";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+
 import Heading from "./Heading";
 import review from "../assets/Reviews.png";
 import leftarrow from "../assets/leftarrow.png";
 import rightarrow from "../assets/rightarrow.png";
 import reviewpic from "../assets/reviewpic.png";
 import { redirectToLogin } from "../lib/authRedirect";
-
-const DEFAULT_REVIEWS = [
-  {
-    id: 1,
-    name: "Emiley Rogers",
-    role: "Owner of Luna",
-    text: "Really impressed with the quality,my pet absolutely loves these products, and I've noticed a clear improvement in their health and happiness. Definitely worth it!",
-    photo: null,
-  },
-  {
-    id: 2,
-    name: "Emiley Rogers",
-    role: "Owner of Luna",
-    text: "Really impressed with the quality,my pet absolutely loves these products, and I've noticed a clear improvement in their health and happiness. Definitely worth it!",
-    photo: null,
-  },
-];
-
-const NEW_REVIEW_ROLE = "Verified customer";
-const MAX_SIZE = 3 * 1024 * 1024;
 
 const toSrc = (img) => (typeof img === "string" ? img : img?.src);
 
@@ -52,6 +33,10 @@ function ReviewCard({ name, role, text, photo, rating = 5 }) {
         <img
           src={photo || toSrc(reviewpic)}
           alt={name}
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = toSrc(reviewpic);
+          }}
           className="h-12 w-12 rounded-full bg-primary object-cover sm:h-14 sm:w-14 md:h-[60px] md:w-[60px]"
         />
 
@@ -128,24 +113,15 @@ function ReviewModal({
   productImage,
   productBrand,
   productName,
+  submitting,
 }) {
-  const fileRef = useRef(null);
-
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    message: "",
-  });
-
+  const [message, setMessage] = useState("");
   const [rating, setRating] = useState(4);
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState(null);
-  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
 
-  // Escape key + background scroll lock
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !submitting) onClose();
     };
 
     document.addEventListener("keydown", onKey);
@@ -157,78 +133,25 @@ function ReviewModal({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previousOverflow;
     };
-  }, [onClose]);
-
-  // Uploaded image URL cleanup
-  useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview);
-    };
-  }, [preview]);
-
-  const set = (key) => (e) => {
-    setForm((f) => ({ ...f, [key]: e.target.value }));
-    setErrors((er) => ({ ...er, [key]: undefined }));
-  };
-
-  const handleFile = (e) => {
-    const selectedFile = e.target.files?.[0];
-
-    if (!selectedFile) return;
-
-    if (!["image/jpeg", "image/png"].includes(selectedFile.type)) {
-      setErrors((er) => ({
-        ...er,
-        file: "Only JPG or PNG allowed",
-      }));
-
-      e.target.value = "";
-      return;
-    }
-
-    if (selectedFile.size > MAX_SIZE) {
-      setErrors((er) => ({
-        ...er,
-        file: "Max file size is 3MB",
-      }));
-
-      e.target.value = "";
-      return;
-    }
-
-    setErrors((er) => ({ ...er, file: undefined }));
-
-    setFile(selectedFile);
-    setPreview(URL.createObjectURL(selectedFile));
-  };
+  }, [onClose, submitting]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    const er = {};
-
-    if (!form.name.trim()) {
-      er.name = "Name is required";
+    if (!message.trim()) {
+      setError("Please write your review.");
+      return;
     }
 
-    if (!/^\S+@\S+\.\S+$/.test(form.email)) {
-      er.email = "Enter a valid email";
+    if (message.trim().length > 2000) {
+      setError("Review cannot exceed 2000 characters.");
+      return;
     }
 
-    if (!form.message.trim()) {
-      er.message = "Please tell us more";
-    }
-
-    setErrors(er);
-
-    if (Object.keys(er).length) return;
+    setError("");
 
     onSubmit({
-      id: Date.now(),
-      name: form.name.trim(),
-      role: NEW_REVIEW_ROLE,
-      text: form.message.trim(),
-      photo: preview,
+      text: message.trim(),
       rating,
     });
   };
@@ -244,13 +167,12 @@ function ReviewModal({
   const modal = (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/35 p-3 sm:p-4"
-      onClick={onClose}
+      onClick={() => !submitting && onClose()}
     >
       <div
         className="relative box-border flex max-h-[85dvh] w-[88vw] max-w-[320px] flex-col overflow-hidden rounded-2xl bg-white p-3.5 shadow-2xl sm:max-h-[90dvh] sm:w-full sm:max-w-[440px] sm:rounded-[24px] sm:p-7"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Heading */}
         <div className="flex shrink-0 items-center justify-between pb-2.5 sm:pb-4">
           <h2 className="text-[15px] font-bold tracking-tight text-[#111827] sm:text-[20px]">
             Add a Review
@@ -259,8 +181,9 @@ function ReviewModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={submitting}
             aria-label="Close modal"
-            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-base leading-none text-[#9CA3AF] transition hover:bg-[#F5F5F5] hover:text-[#374151] sm:h-8 sm:w-8 sm:text-xl"
+            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-base leading-none text-[#9CA3AF] transition hover:bg-[#F5F5F5] hover:text-[#374151] disabled:opacity-50 sm:h-8 sm:w-8 sm:text-xl"
           >
             ✕
           </button>
@@ -268,9 +191,7 @@ function ReviewModal({
 
         <div className="h-px w-full shrink-0 bg-[#E5E7EB]" />
 
-        {/* Scrollable content */}
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-          {/* Product + Rating */}
           <div className="mt-3 flex min-w-0 items-center gap-2.5 sm:mt-5 sm:gap-3">
             <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-fifth sm:h-16 sm:w-16 sm:rounded-xl">
               {productImage && (
@@ -294,7 +215,6 @@ function ReviewModal({
             </div>
           </div>
 
-          {/* Form */}
           <form
             id="review-form"
             onSubmit={handleSubmit}
@@ -302,127 +222,46 @@ function ReviewModal({
             className="mt-3 min-w-0 space-y-2.5 sm:mt-5 sm:space-y-4"
           >
             <div className="min-w-0">
-              <label className={labelCls}>
-                Your Name <span className="text-[#EF4444]">*</span>
-              </label>
-
-              <input
-                type="text"
-                value={form.name}
-                onChange={set("name")}
-                placeholder="Enter your name"
-                className={inputCls(errors.name)}
-              />
-
-              {errors.name && (
-                <span className="mt-1 block text-[10px] text-red-500 sm:text-[11px]">
-                  {errors.name}
-                </span>
-              )}
-            </div>
-
-            <div className="min-w-0">
-              <label className={labelCls}>
-                Email <span className="text-[#EF4444]">*</span>
-              </label>
-
-              <input
-                type="email"
-                value={form.email}
-                onChange={set("email")}
-                placeholder="Enter your email"
-                className={inputCls(errors.email)}
-              />
-
-              {errors.email && (
-                <span className="mt-1 block text-[10px] text-red-500 sm:text-[11px]">
-                  {errors.email}
-                </span>
-              )}
-            </div>
-
-            <div className="min-w-0">
-              <label className={labelCls}>
-                Tell us more <span className="text-[#EF4444]">*</span>
-              </label>
+              <label className={labelCls}>Your Review</label>
 
               <textarea
-                rows={3}
-                value={form.message}
-                onChange={set("message")}
-                placeholder="Enter your review"
-                className={`${inputCls(errors.message)} h-[70px] resize-none sm:h-[100px]`}
+                rows={4}
+                value={message}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  setError("");
+                }}
+                placeholder="Tell us about your experience with this product..."
+                maxLength={2000}
+                disabled={submitting}
+                className={`${inputCls(error)} h-[100px] resize-none sm:h-[120px]`}
               />
 
-              {errors.message && (
-                <span className="mt-1 block text-[10px] text-red-500 sm:text-[11px]">
-                  {errors.message}
-                </span>
-              )}
-            </div>
-
-            <div className="min-w-0">
-              <label className={labelCls}>Upload Photo</label>
-
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/png, image/jpeg"
-                onChange={handleFile}
-                className="hidden"
-              />
-
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="box-border flex min-h-[64px] w-full max-w-full cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border border-dashed border-[#F6921E] bg-[#FFF4E5] px-3 py-2 text-center text-[10px] text-[#9CA3AF] transition hover:bg-orange-50 sm:min-h-[90px] sm:gap-2 sm:rounded-xl sm:py-3 sm:text-xs"
-              >
-                {preview ? (
-                  <img
-                    src={preview}
-                    alt="Preview"
-                    className="max-h-[80px] max-w-full object-contain"
-                  />
+              <div className="mt-1 flex justify-between">
+                {error ? (
+                  <span className="text-[10px] text-red-500 sm:text-[11px]">
+                    {error}
+                  </span>
                 ) : (
-                  <>
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-5 w-5 shrink-0 fill-none stroke-[#F6921E] sm:h-7 sm:w-7"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <rect x="3" y="3" width="18" height="18" rx="3" />
-                      <circle cx="9" cy="9" r="1.5" />
-                      <path d="M21 15l-5-5-8 8" />
-                    </svg>
-
-                    <span>JPG or PNG · Max 3MB</span>
-                  </>
+                  <span className="text-[10px] text-third">
+                    Share your experience.
+                  </span>
                 )}
-              </button>
 
-              {file && !errors.file && (
-                <p className="mt-1 break-all text-[10px] text-third sm:text-[11px]">
-                  {file.name}
-                </p>
-              )}
-
-              {errors.file && (
-                <p className="mt-1 text-[10px] text-red-500 sm:text-[11px]">
-                  {errors.file}
-                </p>
-              )}
+                <span className="text-[10px] text-third">
+                  {message.length}/2000
+                </span>
+              </div>
             </div>
           </form>
         </div>
 
-        {/* Buttons */}
         <div className="mt-3 grid shrink-0 grid-cols-2 gap-2 border-t border-[#E5E7EB] pt-3 sm:mt-5 sm:gap-3.5 sm:pt-4">
           <button
             type="button"
             onClick={onClose}
-            className="w-full cursor-pointer rounded-full bg-[#F5F5F5] py-2 text-[11px] font-semibold text-[#9CA3AF] transition hover:bg-[#EBEBEB] sm:py-3 sm:text-[13px]"
+            disabled={submitting}
+            className="w-full cursor-pointer rounded-full bg-[#F5F5F5] py-2 text-[11px] font-semibold text-[#9CA3AF] transition hover:bg-[#EBEBEB] disabled:opacity-50 sm:py-3 sm:text-[13px]"
           >
             Cancel
           </button>
@@ -430,9 +269,10 @@ function ReviewModal({
           <button
             type="submit"
             form="review-form"
-            className="w-full cursor-pointer rounded-full bg-[#F6921E] py-2 text-[11px] font-semibold text-white shadow-sm transition hover:bg-[#E58210] active:scale-[0.99] sm:py-3 sm:text-[13px]"
+            disabled={submitting}
+            className="w-full cursor-pointer rounded-full bg-[#F6921E] py-2 text-[11px] font-semibold text-white shadow-sm transition hover:bg-[#E58210] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:py-3 sm:text-[13px]"
           >
-            Submit Review
+            {submitting ? "Submitting..." : "Submit Review"}
           </button>
         </div>
       </div>
@@ -446,6 +286,7 @@ function ReviewModal({
 
 /* ---------- Main Section ---------- */
 export default function Review({
+  productId,
   productImage = null,
   productBrand = "PetHUt Made",
   productName = "Complete Chicken & Rice Adult Dry Cat Food, 12kg",
@@ -455,9 +296,70 @@ export default function Review({
   const productsRef = useRef(null);
   const sectionRef = useRef(null);
 
-  const [reviews, setReviews] = useState(DEFAULT_REVIEWS);
+  const [reviews, setReviews] = useState([]);
+  const [averageRating, setAverageRating] = useState(0);
+  const [totalReviews, setTotalReviews] = useState(0);
+
   const [open, setOpen] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState("");
+  const [loadingReviews, setLoadingReviews] = useState(true);
+
+  // Load approved reviews from MongoDB
+  useEffect(() => {
+    if (!productId) {
+      setReviews([]);
+      setAverageRating(0);
+      setTotalReviews(0);
+      setLoadingReviews(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const fetchReviews = async () => {
+      try {
+        setLoadingReviews(true);
+
+        const response = await fetch(
+          `/api/reviews?productId=${encodeURIComponent(productId)}`,
+          {
+            method: "GET",
+            cache: "no-store",
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Unable to load reviews.");
+        }
+
+        if (!cancelled) {
+          setReviews(data.reviews || []);
+          setAverageRating(data.averageRating || 0);
+          setTotalReviews(data.totalReviews || 0);
+        }
+      } catch (error) {
+        console.error("Reviews loading error:", error);
+
+        if (!cancelled) {
+          setMessage("Unable to load reviews right now.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingReviews(false);
+        }
+      }
+    };
+
+    fetchReviews();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [productId]);
 
   // Check whether user is logged in
   const checkLogin = async () => {
@@ -472,11 +374,7 @@ export default function Review({
 
       const data = await response.json();
 
-      if (data.loggedIn === true && data.user) {
-        return true;
-      }
-
-      return false;
+      return data.loggedIn === true && !!data.user;
     } catch (error) {
       console.error("Authentication check failed:", error);
       return false;
@@ -485,26 +383,13 @@ export default function Review({
     }
   };
 
-  // Add Review button authentication
-  const handleOpenReview = async () => {
-    const loggedIn = await checkLogin();
-
-    if (!loggedIn) {
-      redirectToLogin(router, "add-review");
-      return;
-    }
-
-    setOpen(true);
-  };
-
-  // Resume Add Review action after successful login
+  // Resume Add Review action after login
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const resumeAction = params.get("resumeAction");
 
     if (resumeAction !== "add-review") return;
 
-    // Remove the consumed action from URL
     params.delete("resumeAction");
 
     const remainingQuery = params.toString();
@@ -516,7 +401,6 @@ export default function Review({
 
     window.history.replaceState(window.history.state, "", newUrl);
 
-    // Scroll to Review section and automatically open modal
     requestAnimationFrame(() => {
       sectionRef.current?.scrollIntoView({
         behavior: "smooth",
@@ -527,8 +411,28 @@ export default function Review({
     });
   }, []);
 
-  // Review submit authentication
+  // Add Review button authentication
+  const handleOpenReview = async () => {
+    if (!productId) {
+      setMessage("Product information is missing.");
+      return;
+    }
+
+    const loggedIn = await checkLogin();
+
+    if (!loggedIn) {
+      redirectToLogin(router, "add-review");
+      return;
+    }
+
+    setMessage("");
+    setOpen(true);
+  };
+
+  // Submit review and immediately update frontend
   const handleSubmit = async (newReview) => {
+    if (!productId || submitting) return;
+
     const loggedIn = await checkLogin();
 
     if (!loggedIn) {
@@ -537,19 +441,72 @@ export default function Review({
       return;
     }
 
-    setReviews((prev) => [...prev, newReview]);
-    setOpen(false);
+    try {
+      setSubmitting(true);
+      setMessage("");
 
-    setTimeout(() => {
-      const el = productsRef.current;
+      const response = await fetch("/api/reviews", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          productId,
+          rating: newReview.rating,
+          text: newReview.text,
+        }),
+      });
 
-      if (el) {
-        el.scrollTo({
-          left: el.scrollWidth,
-          behavior: "smooth",
-        });
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setMessage(data.message || "Unable to submit your review.");
+        return;
       }
-    }, 100);
+
+      // Add saved review with profile image immediately
+      if (data.review && data.review.status === "approved") {
+        setReviews((previousReviews) => [
+          data.review,
+          ...previousReviews,
+        ]);
+
+        setTotalReviews((previousTotal) => previousTotal + 1);
+
+        setAverageRating((previousAverage) => {
+          const nextTotal = totalReviews + 1;
+
+          const nextAverage =
+            (previousAverage * totalReviews + data.review.rating) /
+            nextTotal;
+
+          return Number(nextAverage.toFixed(1));
+        });
+      } else {
+        // Reload reviews from database
+        const refreshResponse = await fetch(
+          `/api/reviews?productId=${encodeURIComponent(productId)}`,
+          { cache: "no-store" }
+        );
+
+        const refreshData = await refreshResponse.json();
+
+        if (refreshResponse.ok && refreshData.success) {
+          setReviews(refreshData.reviews || []);
+          setTotalReviews(refreshData.totalReviews || 0);
+          setAverageRating(refreshData.averageRating || 0);
+        }
+      }
+
+      setOpen(false);
+      setMessage("Your review has been published successfully!");
+    } catch (error) {
+      console.error("Review submission error:", error);
+      setMessage("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -566,15 +523,50 @@ export default function Review({
         />
       </div>
 
+      {/* Rating summary */}
+      {totalReviews > 0 && (
+        <div className="mt-3 px-3 text-sm text-third sm:px-10 md:px-12 lg:px-20 xl:px-24">
+          <span className="font-semibold text-primary">
+            {averageRating} / 5
+          </span>
+          {" · "}
+          {totalReviews} {totalReviews === 1 ? "Review" : "Reviews"}
+        </div>
+      )}
+
+      {/* Status message */}
+      {message && (
+        <p className="mt-3 px-3 text-sm text-primary sm:px-10 md:px-12 lg:px-20 xl:px-24">
+          {message}
+        </p>
+      )}
+
       {/* Horizontal Reviews */}
       <div className="mt-4 w-full min-w-0 px-3 sm:px-10 md:px-12 lg:px-20 xl:px-24">
         <div
           ref={productsRef}
           className="flex w-full min-w-0 snap-x snap-mandatory flex-nowrap gap-3 overflow-x-auto scroll-smooth pb-2 sm:gap-4 sm:snap-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {reviews.map((r) => (
-            <ReviewCard key={r.id} {...r} />
-          ))}
+          {loadingReviews ? (
+            <p className="py-4 text-sm text-third">
+              Loading reviews...
+            </p>
+          ) : reviews.length > 0 ? (
+            reviews.map((r) => (
+              <ReviewCard
+                key={r._id}
+                name={r.name}
+                role="Customer"
+                text={r.text}
+                photo={r.profileImage || null}
+                rating={r.rating}
+              />
+            ))
+          ) : (
+            <p className="py-4 text-sm text-third">
+              No reviews yet. Be the first to review this product!
+            </p>
+          )}
         </div>
       </div>
 
@@ -586,6 +578,7 @@ export default function Review({
           productImage={productImage}
           productBrand={productBrand}
           productName={productName}
+          submitting={submitting}
         />
       )}
     </div>

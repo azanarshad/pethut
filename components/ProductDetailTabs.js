@@ -73,7 +73,9 @@ export default function ProductDetailTabs({
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-          throw new Error(result.message || "Products load nahi ho sake.");
+          throw new Error(
+            result.message || "Products load nahi ho sake."
+          );
         }
 
         const formattedProducts = (result.products || [])
@@ -85,7 +87,9 @@ export default function ProductDetailTabs({
             sellerId: item.sellerId
               ? String(item.sellerId)
               : null,
-            images: Array.isArray(item.images) ? item.images : [],
+            images: Array.isArray(item.images)
+              ? item.images
+              : [],
             price: Number(item.price || 0),
             oldPrice: Number(item.oldPrice || 0),
             rating: Number(item.rating || 0),
@@ -116,13 +120,14 @@ export default function ProductDetailTabs({
   );
 
   // Current product ka brand find karna
-  const currentBrand = brandsData.find(
-    (item) =>
-      item.name?.trim().toLowerCase() ===
-        product?.brand?.trim().toLowerCase() ||
-      item.slug?.trim().toLowerCase() ===
-        product?.brand?.trim().toLowerCase()
-  );
+  const currentBrand = brandsData.find((item) => {
+    const productBrand = product?.brand?.trim().toLowerCase();
+
+    return (
+      item.name?.trim().toLowerCase() === productBrand ||
+      item.slug?.trim().toLowerCase() === productBrand
+    );
+  });
 
   // Selected product ka apna details data
   const details = product?.details || {};
@@ -200,7 +205,10 @@ export default function ProductDetailTabs({
   // Guide
   const guide = details.guide
     ? [
-        { label: "Pet Type:", value: product?.pet || "N/A" },
+        {
+          label: "Pet Type:",
+          value: product?.pet || "N/A",
+        },
         {
           label: "Pet Size Suitability:",
           value: details.guide.size || "N/A",
@@ -475,7 +483,12 @@ export default function ProductDetailTabs({
 
       {/* ===== REVIEW ===== */}
 
-      <Review />
+      <Review
+        productId={currentProductId}
+        productImage={product?.images?.[0] || null}
+        productBrand={product?.brand || ""}
+        productName={product?.name || ""}
+      />
 
       {/* ===== LIKE SECTION ===== */}
 
@@ -555,7 +568,7 @@ export default function ProductDetailTabs({
 
       {/* ===== QUESTIONS ===== */}
 
-      <Questions />
+      <Questions brand={currentBrand || null} />
 
       {/* ===== ADD TO CART DRAWER ===== */}
 
