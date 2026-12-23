@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { LoaderCircle } from "lucide-react";
 import Stars from "../assets/Stars.png";
 import BoldButton from "@/components/BoldButton";
 import Scart from "./Scart";
@@ -122,7 +123,12 @@ export default function Product({ product }) {
 
   const [plan, setPlan] = useState("once");
   const [qty, setQty] = useState(1);
+
+  // Favourite states
   const [liked, setLiked] = useState(false);
+  const [favouriteLoading, setFavouriteLoading] = useState(true);
+  const [favouriteBusy, setFavouriteBusy] = useState(false);
+
   const [activeImg, setActiveImg] = useState(0);
 
   const [showHutPass, setShowHutPass] = useState(false);
@@ -186,6 +192,101 @@ export default function Product({ product }) {
     setInitialDealsMode(false);
   }, [productId]);
 
+  // Check whether product is already in favourites
+  useEffect(() => {
+    if (!productId) {
+      setLiked(false);
+      setFavouriteLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const checkFavourite = async () => {
+      try {
+        setFavouriteLoading(true);
+
+        const response = await fetch("/api/favourites", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        const data = await response.json();
+
+        if (response.status === 401) {
+          setLiked(false);
+          return;
+        }
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.message || "Unable to check favourites."
+          );
+        }
+
+        const isFavourite = (data.products || []).some(
+          (item) => String(item._id) === String(productId)
+        );
+
+        setLiked(isFavourite);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Favourite status error:", error);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setFavouriteLoading(false);
+        }
+      }
+    };
+
+    checkFavourite();
+
+    return () => controller.abort();
+  }, [productId]);
+
+  // Add or remove product from favourites
+  const handleFavourite = async () => {
+    if (!productId || favouriteBusy || favouriteLoading) return;
+
+    try {
+      setFavouriteBusy(true);
+
+      const response = await fetch("/api/favourites", {
+        method: liked ? "DELETE" : "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          productId: String(productId),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.status === 401) {
+        alert("Please login first to save your favourite products.");
+        return;
+      }
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || "Unable to update favourite."
+        );
+      }
+
+      setLiked(!liked);
+    } catch (error) {
+      console.error("Favourite update error:", error);
+      alert(error.message || "Something went wrong.");
+    } finally {
+      setFavouriteBusy(false);
+    }
+  };
+
   // Restore pending purchase after login
   useEffect(() => {
     if (!productId) return;
@@ -207,11 +308,9 @@ export default function Product({ product }) {
 
       if (details.id !== String(productId)) return;
 
-      // Remove pending data
       sessionStorage.removeItem(PENDING_CART_KEY);
       sessionStorage.removeItem(PENDING_DETAILS_KEY);
 
-      // Remove resumeAction from URL
       params.delete("resumeAction");
 
       const query = params.toString();
@@ -223,23 +322,24 @@ export default function Product({ product }) {
 
       window.history.replaceState({}, "", cleanUrl);
 
-      // Restore previous selections
-      setSize(
-        details.size ?? product?.defaultSize ?? sizes[0] ?? ""
-      );
+      const restoredSize =
+        details.size ?? product?.defaultSize ?? sizes[0] ?? "";
 
-      setFlavour(
+      const restoredFlavour =
         details.flavour ??
-          product?.defaultFlavour ??
-          flavours[0] ??
-          ""
-      );
+        product?.defaultFlavour ??
+        flavours[0] ??
+        "";
 
-      setPlan(details.plan ?? "once");
-      setQty(details.qty ?? 1);
+      const restoredQty = Math.max(1, Number(details.qty) || 1);
+
+      setSize(restoredSize);
+      setFlavour(restoredFlavour);
+      setQty(restoredQty);
 
       if (details.purchaseAction === "hutpass") {
         setPlan("hutpass");
+        setInitialDealsMode(false);
         setShowHutPass(true);
       } else {
         setPlan("once");
@@ -351,24 +451,6 @@ export default function Product({ product }) {
       ? hutPass.thisOrder ?? product?.price
       : buyOnce.price ?? product?.price;
 
-  // Add product to cart
-  const addToCart = (hutPassChoice) => {
-    const cartItem = {
-      id: productId,
-      name: product?.name,
-      brand: product?.brand,
-      price: activeUnitPrice,
-      image: images[0],
-      size,
-      flavour,
-      plan,
-      hutPassChoice,
-      quantity: qty,
-    };
-
-    console.log("Product added:", cartItem);
-  };
-
   // Login verification for both purchase options
   const checkLoginBeforePurchase = async (purchaseAction) => {
     try {
@@ -388,7 +470,6 @@ export default function Product({ product }) {
         return true;
       }
 
-      // Save product ID and selected options temporarily
       sessionStorage.setItem(
         PENDING_CART_KEY,
         String(productId)
@@ -406,7 +487,6 @@ export default function Product({ product }) {
         })
       );
 
-      // Redirect to existing registration/login system
       redirectToLogin(router, "add-to-cart");
 
       return false;
@@ -434,8 +514,6 @@ export default function Product({ product }) {
 
       if (!isLoggedIn) return;
 
-      addToCart();
-
       setInitialDealsMode(true);
       setShowAdded(true);
     }
@@ -449,9 +527,8 @@ export default function Product({ product }) {
 
       if (!isLoggedIn) return;
 
-      addToCart(choice);
-
       setInitialDealsMode(false);
+      setShowHutPass(false);
       setShowAdded(true);
     }
   };
@@ -499,7 +576,6 @@ export default function Product({ product }) {
 
         {/* LEFT: Product Images */}
         <div className="min-w-0 max-w-full">
-          {/* Main Product Image */}
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-fifth sm:aspect-[4/3]">
             {mainImg && (
               <img
@@ -509,26 +585,44 @@ export default function Product({ product }) {
               />
             )}
 
+            {/* Favourite Heart Button */}
             <button
               type="button"
-              onClick={() => setLiked((v) => !v)}
-              aria-label="Add to wishlist"
+              onClick={handleFavourite}
+              disabled={favouriteLoading || favouriteBusy}
+              aria-label={
+                liked
+                  ? "Remove from favourites"
+                  : "Add to favourites"
+              }
               aria-pressed={liked}
-              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm transition hover:scale-105"
+              title={
+                liked
+                  ? "Remove from favourites"
+                  : "Add to favourites"
+              }
+              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm transition hover:scale-105 disabled:cursor-wait disabled:opacity-60"
             >
-              <svg
-                viewBox="0 0 24 24"
-                className={`h-4 w-4 transition-colors ${
-                  liked
-                    ? "fill-primary stroke-primary"
-                    : "fill-none stroke-primary"
-                }`}
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z" />
-              </svg>
+              {favouriteBusy ? (
+                <LoaderCircle
+                  size={17}
+                  className="animate-spin text-primary"
+                />
+              ) : (
+                <svg
+                  viewBox="0 0 24 24"
+                  className={`h-4 w-4 transition-colors ${
+                    liked
+                      ? "fill-primary stroke-primary"
+                      : "fill-none stroke-primary"
+                  }`}
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z" />
+                </svg>
+              )}
             </button>
           </div>
 
@@ -646,7 +740,7 @@ export default function Product({ product }) {
         </div>
 
         {/* RIGHT: Purchase Options */}
-        <div className="flex min-w-0 max-w-full flex-col gap-3 md:col-span-2 lg:col-span-1">
+        <div className="flex min-w-0 max-w-full flex-col gap-3">
 
           {/* Hut Pass Card */}
           <div
@@ -921,6 +1015,9 @@ export default function Product({ product }) {
           plan={plan}
           qty={qty}
           image={images[0]}
+          size={size}
+          flavour={flavour}
+          hutPassChoice={plan === "hutpass" ? "new" : ""}
           initialDealsMode={initialDealsMode}
         />
       )}

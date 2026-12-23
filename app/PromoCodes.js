@@ -137,15 +137,15 @@ export default function PromoCodes() {
 
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(updatedCart));
       window.dispatchEvent(
-        new CustomEvent("pethut-cart-updated", { detail: updatedCart })
+        new CustomEvent("pethut-cart-updated", { detail: updatedCart }),
       );
 
       setAddedNotice(
-        `£${effectiveAmount.toFixed(0)} eGift card added to your cart for ${cleanRecipientEmail}.`
+        `£${effectiveAmount.toFixed(0)} eGift card added to your cart for ${cleanRecipientEmail}.`,
       );
     } catch {
       setAddedNotice(
-        `£${effectiveAmount.toFixed(0)} eGift card selected for ${cleanRecipientEmail}.`
+        `£${effectiveAmount.toFixed(0)} eGift card selected for ${cleanRecipientEmail}.`,
       );
     }
   };
@@ -228,7 +228,9 @@ export default function PromoCodes() {
                         />
                       ) : null}
                       {isSelected && (
-                        <span className="sr-only">Selected: {design.label}</span>
+                        <span className="sr-only">
+                          Selected: {design.label}
+                        </span>
                       )}
                     </button>
                   );
@@ -434,7 +436,8 @@ export default function PromoCodes() {
         </section>
       </section>
 
-      <Questions />
+      
+      <Questions contextType="gift-card" contextId="gift-cards" />
       <div className="mt-8">
         <Footer />
       </div>

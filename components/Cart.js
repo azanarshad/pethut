@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -11,6 +12,7 @@ const PENDING_CART_KEY = "pethut-pending-cart-product";
 
 export default function Cart({
   id,
+  removeId,
   name,
   brand,
   price,
@@ -27,7 +29,6 @@ export default function Cart({
   const isNew = category?.toUpperCase() === "NEW";
   const hasResumedRef = useRef(false);
 
-  // Login ke baad original product automatically add karo
   useEffect(() => {
     if (hasResumedRef.current || !id || !onAddToCart) return;
 
@@ -41,11 +42,8 @@ export default function Cart({
     if (!pendingProductId || pendingProductId !== String(id)) return;
 
     hasResumedRef.current = true;
-
-    // Pehle pending data remove karo taake duplicate add na ho
     sessionStorage.removeItem(PENDING_CART_KEY);
 
-    // URL se resumeAction remove karo
     params.delete("resumeAction");
 
     const remainingQuery = params.toString();
@@ -57,7 +55,6 @@ export default function Cart({
 
     window.history.replaceState({}, "", cleanUrl);
 
-    // Existing cart drawer open karo
     onAddToCart({
       id,
       name,
@@ -67,7 +64,6 @@ export default function Cart({
     });
   }, [id, name, brand, price, image, onAddToCart]);
 
-  // Add to Cart with login check
   const handleAddToCartClick = async (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -82,15 +78,11 @@ export default function Cart({
       const data = await response.json();
 
       if (!response.ok || data.loggedIn !== true || !data.user) {
-        // Product ID temporarily save karo
         sessionStorage.setItem(PENDING_CART_KEY, String(id));
-
-        // Existing registration/login redirect system
         redirectToLogin(router, "add-to-cart");
         return;
       }
 
-      // Logged-in user ke liye existing behavior
       onAddToCart?.({
         id,
         name,
@@ -139,7 +131,7 @@ export default function Cart({
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                onRemove?.(id);
+                onRemove?.(removeId ?? id);
               }}
               className="absolute right-2 top-1.5 text-2xl font-normal leading-none text-gray-700 transition hover:text-black"
             >

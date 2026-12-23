@@ -30,7 +30,11 @@ function UserAvatar({ name, photo, size = "h-8 w-8" }) {
   );
 }
 
-export default function Questions({ brand }) {
+export default function Questions({
+  brand,
+  contextType,
+  contextId,
+}) {
   const router = useRouter();
   const sectionRef = useRef(null);
 
@@ -51,9 +55,32 @@ export default function Questions({ brand }) {
   const brandSlug = brand?.slug || "";
   const brandName = brand?.name || "Brand";
 
+  // Context identification
+  // Product, brand, gift-card, order etc.
+  const activeContextType =
+    contextType || (brandSlug ? "brand" : "");
+
+  const activeContextId =
+    contextId || (activeContextType === "brand" ? brandSlug : "");
+
+  const hasValidContext =
+    Boolean(activeContextType && activeContextId);
+
+  // Context-specific question heading
+  const questionHeading =
+    activeContextType === "product"
+      ? "Ask a Product Question"
+      : activeContextType === "brand"
+      ? `Ask ${brandName} Question`
+      : activeContextType === "gift-card"
+      ? "Ask a Gift Card Question"
+      : activeContextType === "order"
+      ? "Ask an Order Question"
+      : "Ask a Question";
+
   // Load questions from MongoDB
   const loadQuestions = async () => {
-    if (!brandSlug) {
+    if (!hasValidContext) {
       setQuestionList([]);
       setLoading(false);
       return;
@@ -63,8 +90,13 @@ export default function Questions({ brand }) {
       setLoading(true);
       setMessage("");
 
+      const params = new URLSearchParams({
+        contextType: activeContextType,
+        contextId: activeContextId,
+      });
+
       const response = await fetch(
-        `/api/questions?brandSlug=${encodeURIComponent(brandSlug)}`,
+        `/api/questions?${params.toString()}`,
         {
           method: "GET",
           cache: "no-store",
@@ -80,6 +112,7 @@ export default function Questions({ brand }) {
       setQuestionList(data.questions || []);
     } catch (error) {
       console.error("Questions loading error:", error);
+      setQuestionList([]);
       setMessage("Unable to load questions right now.");
     } finally {
       setLoading(false);
@@ -90,8 +123,11 @@ export default function Questions({ brand }) {
     setQuestionList([]);
     setShowAll(false);
     setIsOpen(false);
+    setReplyOpen(null);
+    setReplyText("");
+
     loadQuestions();
-  }, [brandSlug]);
+  }, [activeContextType, activeContextId]);
 
   // Check login
   const checkLogin = async () => {
@@ -145,6 +181,11 @@ export default function Questions({ brand }) {
   const handleOpenQuestionForm = async () => {
     if (checkingAuth || submitting) return;
 
+    if (!hasValidContext) {
+      setMessage("Question section context is missing.");
+      return;
+    }
+
     setCheckingAuth(true);
 
     const loggedIn = await checkLogin();
@@ -166,6 +207,11 @@ export default function Questions({ brand }) {
 
     if (submitting || !questionText.trim()) return;
 
+    if (!hasValidContext) {
+      setMessage("Question section context is missing.");
+      return;
+    }
+
     setSubmitting(true);
     setMessage("");
 
@@ -185,8 +231,13 @@ export default function Questions({ brand }) {
         },
         credentials: "include",
         body: JSON.stringify({
+          contextType: activeContextType,
+          contextId: activeContextId,
+
+          // Legacy brand information
           brandSlug,
           brandName,
+
           question: questionText.trim(),
         }),
       });
@@ -479,7 +530,7 @@ export default function Questions({ brand }) {
           >
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-[19px] font-bold tracking-tight text-[#111827] sm:text-[20px]">
-                Ask {brandName} Question
+                {questionHeading}
               </h2>
 
               <button
@@ -505,7 +556,7 @@ export default function Questions({ brand }) {
                 <textarea
                   value={questionText}
                   onChange={(e) => setQuestionText(e.target.value)}
-                  placeholder={`Ask something about ${brandName}`}
+                  placeholder="Write your question here..."
                   required
                   maxLength={2000}
                   rows={4}

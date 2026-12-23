@@ -8,7 +8,6 @@ import Line from "@/components/Line";
 import Category from '@/components/Category'
 import BestSeller from "@/components/BestSeller";
 import Brands from "@/components/Brands";
-import YellowCart from "@/components/YellowCart";
 import Newinhut from "@/components/Newinhut";
 import Pause from "@/components/Pause";
 import Pics from "@/components/Pics";

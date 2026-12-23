@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -7,11 +8,24 @@ import Vector from "../assets/Vector.png";
 import leftarrow from "../assets/leftarrow.png";
 import rightarrow from "../assets/rightarrow.png";
 
-const toSrc = (img) => (typeof img === "string" ? img : img?.src ?? "");
-const num = (v) => parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")) || 0;
+const toSrc = (img) =>
+  typeof img === "string" ? img : img?.src ?? "";
+
+const num = (v) =>
+  parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")) || 0;
+
 const fmt = (n) => `£${n.toFixed(2)}`;
 
-/* Green Cart Icon matching header */
+const getItemPrice = (item) =>
+  num(item?.price ?? item?.unitPrice ?? 0);
+
+const getOriginalPrice = (item) =>
+  Math.max(
+    getItemPrice(item),
+    num(item?.oldPrice ?? item?.originalPrice ?? item?.price)
+  );
+
+/* Green Cart Icon */
 const GreenCartIcon = () => (
   <svg
     viewBox="0 0 24 24"
@@ -27,7 +41,7 @@ const GreenCartIcon = () => (
   </svg>
 );
 
-/* Solid Orange Tag Icon matching offers */
+/* Orange Tag Icon */
 const TagIcon = () => (
   <svg
     viewBox="0 0 24 24"
@@ -38,31 +52,8 @@ const TagIcon = () => (
   </svg>
 );
 
-function getUnitPrices(item, activePlan) {
-  const hutPass = item?.hutPass ?? {};
-  const buyOnce = item?.buyOnce ?? {};
-
-  const unit =
-    activePlan === "hutpass"
-      ? num(hutPass.thisOrder ?? item?.price)
-      : num(buyOnce.price ?? item?.oldPrice ?? item?.price);
-
-  const original = Math.max(
-    unit,
-    num(
-      buyOnce.oldPrice ??
-        item?.oldPrice ??
-        buyOnce.price ??
-        item?.price ??
-        unit
-    )
-  );
-
-  return { unit, original };
-}
-
-/* Horizontal row of Cart components with arrows + in-drawer selection/add */
-function Row({ title, items, onPickProduct }) {
+/* Recommendation row */
+function Row({ title, items, onPickProduct, disabled }) {
   const ref = useRef(null);
   const [canLeft, setCanLeft] = useState(false);
   const [canRight, setCanRight] = useState(true);
@@ -70,35 +61,27 @@ function Row({ title, items, onPickProduct }) {
   const update = () => {
     const el = ref.current;
     if (!el) return;
+
     setCanLeft(el.scrollLeft > 5);
-    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 5);
+    setCanRight(
+      el.scrollLeft + el.clientWidth < el.scrollWidth - 5
+    );
   };
 
   useEffect(() => {
     update();
     window.addEventListener("resize", update);
+
     return () => window.removeEventListener("resize", update);
   }, [items]);
 
   const scroll = (dir) =>
-    ref.current?.scrollBy({ left: dir * 320, behavior: "smooth" });
+    ref.current?.scrollBy({
+      left: dir * 320,
+      behavior: "smooth",
+    });
 
-  if (!items || items.length === 0) return null;
-
-  const handleRowClickCapture = (e) => {
-    const cardEl = e.target.closest("[data-drawer-product-id]");
-    if (!cardEl) return;
-
-    const pid = cardEl.getAttribute("data-drawer-product-id");
-    const clickedProduct = items.find(
-      (item) => String(item.id) === String(pid)
-    );
-    if (!clickedProduct) return;
-
-    e.preventDefault();
-    e.stopPropagation();
-    onPickProduct(clickedProduct);
-  };
+  if (!items?.length) return null;
 
   return (
     <section className="mt-5 sm:mt-6">
@@ -106,7 +89,7 @@ function Row({ title, items, onPickProduct }) {
         {title}
       </h4>
 
-      <div className="relative mt-3" onClickCapture={handleRowClickCapture}>
+      <div className="relative mt-3">
         <div
           ref={ref}
           onScroll={update}
@@ -115,7 +98,6 @@ function Row({ title, items, onPickProduct }) {
           {items.map((p) => (
             <div
               key={p.id}
-              data-drawer-product-id={p.id}
               className="w-[164px] shrink-0 cursor-pointer rounded-xl transition-transform hover:-translate-y-0.5 sm:w-[180px]"
             >
               <Cart
@@ -131,6 +113,7 @@ function Row({ title, items, onPickProduct }) {
                 hutPass={p.hutPass}
                 onAddToCart={() => onPickProduct(p)}
                 onSelect={() => onPickProduct(p)}
+                disabled={disabled}
               />
             </div>
           ))}
@@ -139,12 +122,9 @@ function Row({ title, items, onPickProduct }) {
         {canLeft && (
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              scroll(-1);
-            }}
+            onClick={() => scroll(-1)}
             aria-label="Previous"
-            className="absolute left-1.5 top-[38%] z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-white shadow-md transition-transform hover:scale-105 active:scale-95"
+            className="absolute left-1.5 top-[38%] z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-white shadow-md"
           >
             {leftarrow ? (
               <img
@@ -153,7 +133,7 @@ function Row({ title, items, onPickProduct }) {
                 className="h-full w-full object-contain"
               />
             ) : (
-              <span className="text-base font-bold leading-none">‹</span>
+              "‹"
             )}
           </button>
         )}
@@ -161,12 +141,9 @@ function Row({ title, items, onPickProduct }) {
         {canRight && (
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              scroll(1);
-            }}
+            onClick={() => scroll(1)}
             aria-label="Next"
-            className="absolute right-1.5 top-[38%] z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-white shadow-md transition-transform hover:scale-105 active:scale-95"
+            className="absolute right-1.5 top-[38%] z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-white shadow-md"
           >
             {rightarrow ? (
               <img
@@ -175,7 +152,7 @@ function Row({ title, items, onPickProduct }) {
                 className="h-full w-full object-contain"
               />
             ) : (
-              <span className="text-base font-bold leading-none">›</span>
+              "›"
             )}
           </button>
         )}
@@ -187,20 +164,165 @@ function Row({ title, items, onPickProduct }) {
 export default function AddedToCartDrawer({
   onClose,
   product,
-  plan = "hutpass",
+  plan = "once",
   qty = 1,
   image,
+  size = "",
+  flavour = "",
+  hutPassChoice = "",
   onCartUpdate,
   initialDealsMode = false,
 }) {
+  const [cartItems, setCartItems] = useState([]);
+  const [products, setProducts] = useState([]);
+
   const [hasAddedFromDrawer, setHasAddedFromDrawer] =
     useState(initialDealsMode);
 
   const [showAllDeals, setShowAllDeals] = useState(false);
+  const [featuredItem, setFeaturedItem] = useState(null);
 
-  // MongoDB se products load honge
-  const [products, setProducts] = useState([]);
+  const [cartLoading, setCartLoading] = useState(true);
+  const [addingProduct, setAddingProduct] = useState(false);
+  const [cartError, setCartError] = useState("");
 
+  // Prevent adding the main product more than once.
+  const mainProductAddedRef = useRef(false);
+
+  /* API helper */
+  const cartRequest = async (url, options = {}) => {
+    const response = await fetch(url, {
+      ...options,
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+
+    const result = await response.json();
+
+    if (response.status === 401) {
+      throw new Error("Please login to use your cart.");
+    }
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Cart request failed.");
+    }
+
+    return result;
+  };
+
+  /* Load cart and add main product */
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCartAndAddProduct = async () => {
+      setCartLoading(true);
+      setCartError("");
+
+      try {
+        // First load the existing MongoDB cart.
+        const result = await cartRequest("/api/cart");
+
+        if (cancelled) return;
+
+        setCartItems(result.cart || []);
+
+        // Prepare featured product.
+        const id = String(product?.id ?? product?._id ?? "");
+
+        const featured = {
+          ...product,
+          id,
+          name: product?.name ?? "Product",
+          image: toSrc(
+            image ?? product?.image ?? product?.images?.[0]
+          ),
+          plan,
+        };
+
+        setFeaturedItem(featured);
+        setHasAddedFromDrawer(initialDealsMode);
+        setShowAllDeals(false);
+
+        // Add the selected product only once.
+        if (!mainProductAddedRef.current && id) {
+          mainProductAddedRef.current = true;
+          setAddingProduct(true);
+
+          try {
+            const addResult = await cartRequest("/api/cart", {
+              method: "POST",
+              body: JSON.stringify({
+                productId: id,
+                size,
+                flavour,
+                plan,
+                hutPassChoice,
+                qty: Math.max(1, Number(qty) || 1),
+              }),
+            });
+
+            if (cancelled) return;
+
+            setCartItems(addResult.cart || []);
+          } finally {
+            if (!cancelled) {
+              setAddingProduct(false);
+            }
+          }
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Cart loading error:", error);
+          setCartError(error.message || "Unable to load your cart.");
+        }
+      } finally {
+        if (!cancelled) {
+          setCartLoading(false);
+        }
+      }
+    };
+
+    loadCartAndAddProduct();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    product,
+    image,
+    plan,
+    qty,
+    size,
+    flavour,
+    hutPassChoice,
+    initialDealsMode,
+  ]);
+
+  /* Listen for cart updates from other components */
+  useEffect(() => {
+    const handleCartUpdated = (event) => {
+      if (Array.isArray(event.detail)) {
+        setCartItems(event.detail);
+      }
+    };
+
+    window.addEventListener(
+      "pethut-cart-updated",
+      handleCartUpdated
+    );
+
+    return () => {
+      window.removeEventListener(
+        "pethut-cart-updated",
+        handleCartUpdated
+      );
+    };
+  }, []);
+
+  /* Load recommendations from MongoDB */
   useEffect(() => {
     const controller = new AbortController();
 
@@ -209,10 +331,13 @@ export default function AddedToCartDrawer({
         const response = await fetch("/api/products/get", {
           signal: controller.signal,
         });
+
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-          throw new Error(result.message || "Products load nahi ho sake.");
+          throw new Error(
+            result.message || "Products could not load."
+          );
         }
 
         const formattedProducts = (result.products || [])
@@ -227,179 +352,102 @@ export default function AddedToCartDrawer({
             oldPrice: item.oldPrice ?? item.price ?? 0,
             rating: Number(item.rating || 0),
             reviews: Number(item.reviews || 0),
-            stock: Number(item.stock || 0),
-            sellerId: item.sellerId ? String(item.sellerId) : null,
             hutPass: item.hutPass || {},
             buyOnce: item.buyOnce || {},
-            offers: Array.isArray(item.offers) ? item.offers : [],
+            offers: Array.isArray(item.offers)
+              ? item.offers
+              : [],
           }));
 
         setProducts(formattedProducts);
       } catch (error) {
         if (error.name !== "AbortError") {
-          console.error("AddedToCartDrawer products fetch error:", error);
+          console.error(
+            "AddedToCartDrawer products fetch error:",
+            error
+          );
         }
       }
     };
 
     fetchProducts();
+
     return () => controller.abort();
   }, []);
-    const [featuredItem, setFeaturedItem] = useState(() => ({
-    id: product?.id ?? product?._id ?? "initial-item",
-    name:
-      product?.name ?? "Complete Chicken & Rice Adult Dry Dog Food, 12kg",
-    image: toSrc(image ?? product?.image ?? product?.images?.[0]),
-    price: product?.price ?? "9.50",
-    oldPrice: product?.oldPrice ?? "10.50",
-    hutPass: product?.hutPass,
-    buyOnce: product?.buyOnce,
-    offers: product?.offers,
-    plan,
-  }));
 
-  const [cartItems, setCartItems] = useState(() => {
-    const safeQty = Math.max(1, Number(qty) || 1);
-    const base = {
-      ...product,
-      price: product?.price ?? "9.50",
-      oldPrice: product?.oldPrice ?? "10.50",
-    };
-
-    const { unit, original } = getUnitPrices(base, plan);
-
-    return [
-      {
-        id: product?.id ?? product?._id ?? "initial-item",
-        name:
-          product?.name ?? "Complete Chicken & Rice Adult Dry Dog Food, 12kg",
-        image: toSrc(image ?? product?.image ?? product?.images?.[0]),
-        qty: safeQty,
-        unitPrice: unit > 0 ? unit : 9.5,
-        originalPrice: original > 0 ? original : 10.5,
-        plan,
-      },
-    ];
-  });
-
-  // Reset drawer whenever a new main product or mode is opened
-  useEffect(() => {
-    const safeQty = Math.max(1, Number(qty) || 1);
-    const resolvedImg = toSrc(image ?? product?.image ?? product?.images?.[0]);
-
-    const baseObj = {
-      id: product?.id ?? product?._id ?? "initial-item",
-      name:
-        product?.name ?? "Complete Chicken & Rice Adult Dry Dog Food, 12kg",
-      image: resolvedImg,
-      price: product?.price ?? "9.50",
-      oldPrice: product?.oldPrice ?? "10.50",
-      hutPass: product?.hutPass,
-      buyOnce: product?.buyOnce,
-      offers: product?.offers,
-      plan,
-    };
-
-    setHasAddedFromDrawer(initialDealsMode);
-    setShowAllDeals(false);
-    setFeaturedItem(baseObj);
-
-    const { unit, original } = getUnitPrices(baseObj, plan);
-
-    setCartItems([
-      {
-        id: baseObj.id,
-        name: baseObj.name,
-        image: resolvedImg,
-        qty: safeQty,
-        unitPrice: unit > 0 ? unit : 9.5,
-        originalPrice: original > 0 ? original : 10.5,
-        plan,
-      },
-    ]);
-  }, [product?.id, product?._id, qty, plan, image, initialDealsMode]);
-
+  /* Close with Escape and lock background scroll */
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape" && onClose) onClose();
+      if (e.key === "Escape") onClose?.();
     };
 
     document.addEventListener("keydown", onKey);
 
-    const prev = document.body.style.overflow;
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
+      document.body.style.overflow = previousOverflow;
     };
   }, [onClose]);
 
+  /* Notify parent when shared cart changes */
   useEffect(() => {
-    if (typeof onCartUpdate === "function") {
-      onCartUpdate(cartItems);
-    }
+    onCartUpdate?.(cartItems);
   }, [cartItems, onCartUpdate]);
 
-  // Triggered whenever user clicks any card/Add to Cart inside the drawer
-  const handlePickProduct = (picked) => {
-    if (!picked) return;
+  /* Add recommendation to MongoDB cart */
+  const handlePickProduct = async (picked) => {
+    if (!picked || addingProduct) return;
 
-    const pickedImg = toSrc(picked?.image ?? picked?.images?.[0]);
-    const itemPlan = picked?.hutPass ? "hutpass" : plan;
+    const pickedId = String(picked.id || picked._id || "");
 
-    const { unit, original } = getUnitPrices(picked, itemPlan);
+    if (!pickedId) return;
 
-    const safeUnit = unit > 0 ? unit : 9.5;
-    const safeOrig = original > 0 ? original : safeUnit;
+    const pickedImage = toSrc(
+      picked.image ?? picked.images?.[0]
+    );
 
-    // Switch to deals UI on first click and keep it on subsequent clicks
-    setHasAddedFromDrawer(true);
+    setAddingProduct(true);
+    setCartError("");
 
-    // Promote clicked product to top
-    setFeaturedItem({
-      ...picked,
-      image: pickedImg,
-      plan: itemPlan,
-    });
-
-    // Add or increment in cartItems
-    setCartItems((prev) => {
-      const idx = prev.findIndex(
-        (entry) => String(entry.id) === String(picked.id)
-      );
-
-      if (idx > -1) {
-        const next = [...prev];
-
-        next[idx] = {
-          ...next[idx],
-          qty: next[idx].qty + 1,
-          image: next[idx].image || pickedImg,
-        };
-
-        return next;
-      }
-
-      return [
-        ...prev,
-        {
-          id: picked.id,
-          name: picked.name,
-          image: pickedImg,
+    try {
+      const result = await cartRequest("/api/cart", {
+        method: "POST",
+        body: JSON.stringify({
+          productId: pickedId,
+          size: picked.defaultSize ?? picked.sizes?.[0] ?? "",
+          flavour:
+            picked.defaultFlavour ?? picked.flavours?.[0] ?? "",
+          plan: "once",
+          hutPassChoice: "",
           qty: 1,
-          unitPrice: safeUnit,
-          originalPrice: safeOrig,
-          plan: itemPlan,
-        },
-      ];
-    });
+        }),
+      });
+
+      setCartItems(result.cart || []);
+
+      setFeaturedItem({
+        ...picked,
+        image: pickedImage,
+        plan: "once",
+      });
+
+      setHasAddedFromDrawer(true);
+    } catch (error) {
+      console.error("Recommendation add error:", error);
+      setCartError(error.message || "Unable to add this product.");
+    } finally {
+      setAddingProduct(false);
+    }
   };
 
+  /* Shared cart calculations */
   const totalItemsCount = useMemo(
     () =>
       cartItems.reduce(
-        (sum, item) => sum + (Number(item.qty) || 1),
+        (sum, item) => sum + Number(item.qty || 1),
         0
       ),
     [cartItems]
@@ -409,8 +457,7 @@ export default function AddedToCartDrawer({
     () =>
       cartItems.reduce(
         (sum, item) =>
-          sum +
-          (Number(item.unitPrice) || 0) * (Number(item.qty) || 1),
+          sum + getItemPrice(item) * Number(item.qty || 1),
         0
       ),
     [cartItems]
@@ -420,9 +467,7 @@ export default function AddedToCartDrawer({
     () =>
       cartItems.reduce(
         (sum, item) =>
-          sum +
-          (Number(item.originalPrice) || Number(item.unitPrice) || 0) *
-            (Number(item.qty) || 1),
+          sum + getOriginalPrice(item) * Number(item.qty || 1),
         0
       ),
     [cartItems]
@@ -430,10 +475,10 @@ export default function AddedToCartDrawer({
 
   const freeShippingThreshold = 40;
 
-  const shippingProgress =
-    subtotal >= freeShippingThreshold || subtotal > 0
-      ? 100
-      : Math.min(100, (subtotal / freeShippingThreshold) * 100);
+  const shippingProgress = Math.min(
+    100,
+    (subtotal / freeShippingThreshold) * 100
+  );
 
   const offers = featuredItem?.offers?.length
     ? featuredItem.offers
@@ -453,11 +498,9 @@ export default function AddedToCartDrawer({
   const pool = useMemo(() => {
     const list = Array.isArray(products) ? products : [];
 
-    const filtered = list.filter(
+    return list.filter(
       (p) => String(p.id) !== String(featuredItem?.id)
     );
-
-    return filtered.length ? filtered : list;
   }, [products, featuredItem?.id]);
 
   const firstRowItems = pool.slice(0, 15);
@@ -476,9 +519,8 @@ export default function AddedToCartDrawer({
         onClick={(e) => e.stopPropagation()}
         className="flex h-full w-full max-w-[445px] flex-col overflow-hidden bg-white shadow-2xl"
       >
-        {/* Scrollable Area */}
         <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
-          {/* Top Header */}
+          {/* Header */}
           <div className="flex items-center justify-between pb-2">
             <div className="flex items-center gap-2.5">
               <GreenCartIcon />
@@ -491,7 +533,7 @@ export default function AddedToCartDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close drawer"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -504,7 +546,14 @@ export default function AddedToCartDrawer({
             </button>
           </div>
 
-          {/* Active Product Info */}
+          {/* Cart errors */}
+          {cartError && (
+            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+              {cartError}
+            </div>
+          )}
+
+          {/* Featured Product */}
           <div className="mt-3 flex items-start gap-3.5 sm:gap-4">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#FDF5E8] p-2 sm:h-24 sm:w-24">
               {featuredItem?.image ? (
@@ -520,8 +569,7 @@ export default function AddedToCartDrawer({
 
             <div className="min-w-0 flex-1 space-y-2">
               <p className="text-xs font-bold leading-snug text-gray-900 sm:text-[13.5px]">
-                {featuredItem?.name ??
-                  "Complete Chicken & Rice Adult Dry Dog Food, 12kg"}
+                {featuredItem?.name ?? "Product"}
               </p>
 
               <div className="space-y-1.5">
@@ -538,21 +586,27 @@ export default function AddedToCartDrawer({
             </div>
           </div>
 
-          {/* MODE 1: EXISTING INITIAL UI */}
+          {cartLoading && (
+            <p className="mt-3 text-center text-xs text-gray-500">
+              Loading your cart...
+            </p>
+          )}
+
+          {/* Initial mode */}
           {!hasAddedFromDrawer ? (
             <>
-              {/* Orange-Bordered Hut Pass Info Box */}
               {showHutPassBox && (
                 <div className="mt-4 rounded-xl border border-primary/60 bg-white px-3.5 py-2.5 text-[11px] leading-relaxed text-gray-600 sm:px-4 sm:py-3 sm:text-xs">
                   <span className="font-bold text-gray-900">
-                    {featuredItem?.hutPass?.saveText ?? "Saving 35% (up to £40)"}
+                    {featuredItem?.hutPass?.saveText ??
+                      "Saving 35% (up to £40)"}
                   </span>{" "}
-                  on your first Hut Pass order. Choose delivery frequency at
-                  checkout.
+                  on your first Hut Pass order. Choose delivery
+                  frequency at checkout.
                 </div>
               )}
 
-              {/* Free Shipping Progress Bar */}
+              {/* Free shipping */}
               <div className="mt-4 border-t border-gray-200 pt-3.5">
                 <div className="flex items-center gap-1.5 text-xs text-gray-600 sm:text-[13px]">
                   <span>
@@ -579,7 +633,7 @@ export default function AddedToCartDrawer({
                 </div>
               </div>
 
-              {/* Price Summary */}
+              {/* Subtotal */}
               <div className="mt-3 flex items-baseline justify-end gap-2">
                 <span className="text-base font-extrabold text-gray-900 sm:text-lg">
                   {fmt(subtotal)}
@@ -592,12 +646,12 @@ export default function AddedToCartDrawer({
                 )}
               </div>
 
-              {/* Cart & Checkout CTAs */}
+              {/* Buttons */}
               <div className="mt-3.5 flex gap-3">
                 <Link
                   href="/cart"
                   onClick={onClose}
-                  className="flex-1 rounded-full border border-primary bg-white py-2.5 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/5 sm:text-sm"
+                  className="flex-1 rounded-full border border-primary bg-white py-2.5 text-center text-xs font-semibold text-primary hover:bg-primary/5 sm:text-sm"
                 >
                   Cart
                 </Link>
@@ -605,38 +659,41 @@ export default function AddedToCartDrawer({
                 <Link
                   href="/checkout"
                   onClick={onClose}
-                  className="flex-1 rounded-full bg-primary py-2.5 text-center text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90 sm:text-sm"
+                  className="flex-1 rounded-full bg-primary py-2.5 text-center text-xs font-semibold text-white hover:opacity-90 sm:text-sm"
                 >
                   Proceed to Checkout
                 </Link>
               </div>
 
-              {/* Existing Recommendation Rows */}
               <Row
                 title="Pet lovers also shopped for"
                 items={firstRowItems}
                 onPickProduct={handlePickProduct}
+                disabled={addingProduct}
               />
 
               <Row
                 title="Pet lovers also bought"
                 items={secondRowItems}
                 onPickProduct={handlePickProduct}
+                disabled={addingProduct}
               />
             </>
           ) : (
-            /* MODE 2: DEALS & MULTI-ITEM UI */
+            /* Deals mode */
             <>
               <Row
                 title="New customers only: Spend £40+ to get 15% off + free shipping with code WELCOME"
                 items={firstRowItems}
                 onPickProduct={handlePickProduct}
+                disabled={addingProduct}
               />
 
               <Row
                 title="Spend £40 ON PetHut. Get £15% eGC with code PETHUT"
                 items={secondRowItems}
                 onPickProduct={handlePickProduct}
+                disabled={addingProduct}
               />
 
               {showAllDeals && extraDealsItems.length > 0 && (
@@ -644,62 +701,66 @@ export default function AddedToCartDrawer({
                   title="More eligible deal items"
                   items={extraDealsItems}
                   onPickProduct={handlePickProduct}
+                  disabled={addingProduct}
                 />
               )}
 
-              {/* See all deals CTA */}
               <div className="mt-4 flex justify-center">
                 <button
                   type="button"
                   onClick={() => setShowAllDeals((v) => !v)}
-                  className="rounded-full bg-primary px-6 py-2 text-xs font-semibold text-white shadow-xs transition-opacity hover:opacity-90"
+                  className="rounded-full bg-primary px-6 py-2 text-xs font-semibold text-white hover:opacity-90"
                 >
                   {showAllDeals ? "Show fewer deals" : "See all deals"}
                 </button>
               </div>
 
-              {/* Terms and Conditions */}
               <div className="mt-5 border-t border-gray-100 pt-3.5 text-[10px] leading-relaxed text-gray-500">
                 <p className="mb-1 text-xs font-semibold text-gray-700">
                   Terms and Conditions
                 </p>
 
                 <p>
-                  New Customers Only: Spend £40+ to get 15% off + free shipping
-                  with code WELCOME. Offer valid on select PetHut appliances
-                  only. Must add £40.00 or more of eligible items to cart and
-                  enter code WELCOME to receive discount. Limit 1 use per order,
-                  limit 1 each per customer. Discount applied at checkout with
-                  qualifying purchase. Customer must be logged into a PetHut
-                  account to view all applicable promotions. Brand exclusions
-                  apply. Subject to Chewy Terms and Conditions. Valid while
-                  supplies last.
+                  New Customers Only: Spend £40+ to get 15% off + free
+                  shipping with code WELCOME. Offer valid on select
+                  PetHut appliances only. Must add £40.00 or more of
+                  eligible items to cart and enter code WELCOME to
+                  receive discount. Limit 1 use per order, limit 1
+                  each per customer. Discount applied at checkout
+                  with qualifying purchase. Customer must be logged
+                  into a PetHut account to view all applicable
+                  promotions. Brand exclusions apply. Subject to
+                  Chewy Terms and Conditions. Valid while supplies last.
                 </p>
 
                 <p className="mt-2">
-                  Spend £40 On PetHut. Get £15% eGC with code PETHUT. Receive
-                  $10 off select items in cart and enter code OMWY for eGC. Card
-                  to be added at checkout. Offer valid at checkout with
-                  qualifying purchase and logs mutually exclusive per Pet Hut
-                  account while your order ships. Customer must be logged into
-                  account to see applicable promotions. Gift Cards cannot be
-                  returned, refunded or redeemed for cash except as required by
-                  law. Promotion is not exclusive with existing Chewy promotions.
-                  Limit 1 eGC per order per customer. Valid through 12.31.26 at
-                  11:59 PM ET, while supplies last. Subject to Terms.
+                  Spend £40 On PetHut. Get £15% eGC with code PETHUT.
+                  Receive $10 off select items in cart and enter code
+                  OMWY for eGC. Card to be added at checkout. Offer
+                  valid at checkout with qualifying purchase and logs
+                  mutually exclusive per Pet Hut account while your
+                  order ships. Customer must be logged into account to
+                  see applicable promotions. Gift Cards cannot be
+                  returned, refunded or redeemed for cash except as
+                  required by law. Promotion is not exclusive with
+                  existing Chewy promotions. Limit 1 eGC per order per
+                  customer. Valid through 12.31.26 at 11:59 PM ET,
+                  while supplies last. Subject to Terms.
                 </p>
               </div>
             </>
           )}
         </div>
 
-        {/* Sticky Bottom Footer (Deals / Multi-item UI) */}
+        {/* Sticky Footer */}
         {hasAddedFromDrawer && (
           <div className="shrink-0 border-t border-gray-200 bg-white px-4 pb-4 pt-2.5 sm:px-5">
             <div className="flex items-center gap-1.5 text-xs text-gray-600">
               <span>
                 Your order ships{" "}
-                <strong className="font-extrabold text-gray-900">FREE</strong>
+                <strong className="font-extrabold text-gray-900">
+                  FREE
+                </strong>
               </span>
 
               {Vector && (
@@ -741,7 +802,7 @@ export default function AddedToCartDrawer({
               <Link
                 href="/cart"
                 onClick={onClose}
-                className="flex-1 rounded-full border border-primary bg-white py-2.5 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/5 sm:text-sm"
+                className="flex-1 rounded-full border border-primary bg-white py-2.5 text-center text-xs font-semibold text-primary hover:bg-primary/5 sm:text-sm"
               >
                 Cart
               </Link>
@@ -749,7 +810,7 @@ export default function AddedToCartDrawer({
               <Link
                 href="/checkout"
                 onClick={onClose}
-                className="flex-1 rounded-full bg-primary py-2.5 text-center text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90 sm:text-sm"
+                className="flex-1 rounded-full bg-primary py-2.5 text-center text-xs font-semibold text-white hover:opacity-90 sm:text-sm"
               >
                 Proceed to Checkout
               </Link>

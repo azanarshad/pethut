@@ -1,42 +1,14 @@
+
 "use client";
+
 import React, { useState, useMemo, useEffect } from "react";
 import BoldButton from "@/components/BoldButton";
 
-const DEFAULT_CART_ITEMS = [
-  {
-    id: "item-1",
-    name: "Hill's Science Diet Sensitive Stomach & Skin Chicken & Brown Rice Dry Dog Food, 4-lb bag",
-    price: 24.99,
-    image:
-      "https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=200&q=80",
-    quantity: 1,
-    deliveryNote: "Arrives Oct 24 from warehouse",
-    autoshipEligible: true,
-    autoshipEnabled: true,
-  },
-  {
-    id: "item-2",
-    name: "Hill's Science Diet Sensitive Stomach & Skin Chicken & Brown Rice Dry Dog Food, 15.5-lb bag",
-    price: 54.99,
-    image:
-      "https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=200&q=80",
-    quantity: 1,
-    deliveryNote: "",
-    autoshipEligible: true,
-    autoshipEnabled: false,
-  },
-  {
-    id: "item-3",
-    name: "Hill's Science Diet Sensitive Stomach & Skin Chicken & Brown Rice Dry Dog Food, 30-lb bag",
-    price: 89.99,
-    image:
-      "https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=200&q=80",
-    quantity: 2,
-    deliveryNote: "",
-    autoshipEligible: true,
-    autoshipEnabled: false,
-  },
-];
+import {
+  getCart,
+  updateCartQuantity,
+  removeCartItem,
+} from "@/lib/cart";
 
 const FREQUENCY_OPTIONS = [
   "Every 1 week",
@@ -48,38 +20,30 @@ const FREQUENCY_OPTIONS = [
 ];
 
 const US_STATES = [
-  "AL",
-  "AK",
-  "AZ",
-  "AR",
-  "CA",
-  "CO",
-  "CT",
-  "DE",
-  "FL",
-  "GA",
-  "IL",
-  "NY",
-  "TX",
-  "WA",
+  "AL", "AK", "AZ", "AR", "CA", "CO", "CT",
+  "DE", "FL", "GA", "IL", "NY", "TX", "WA",
 ];
+
+const getItemPrice = (item) => {
+  const price = Number(item?.price ?? 0);
+  return Number.isFinite(price) && price >= 0 ? price : 0;
+};
+
+const formatPrice = (value) =>
+  `£${Number(value || 0).toFixed(2)}`;
 
 export default function CheckoutInternalContent({
   items: incomingItems,
-  initialItems = DEFAULT_CART_ITEMS,
+  initialItems = [],
   onOrderSubmit,
 }) {
-  const sourceItems = incomingItems ?? initialItems;
+  const [items, setItems] = useState([]);
+  const [isCartLoading, setIsCartLoading] = useState(true);
+  const [cartError, setCartError] = useState("");
 
-  // 1. Cart Items State (syncs when cart items update)
-  const [items, setItems] = useState(sourceItems);
-  useEffect(() => {
-    setItems(sourceItems);
-  }, [sourceItems]);
+  const [openQtyDropdownId, setOpenQtyDropdownId] =
+    useState(null);
 
-  const [openQtyDropdownId, setOpenQtyDropdownId] = useState(null);
-
-  // 2. Shipping Address State
   const [shippingAddress, setShippingAddress] = useState({
     fullName: "",
     street: "",
@@ -90,20 +54,20 @@ export default function CheckoutInternalContent({
     phone: "",
     instructions: "",
   });
+
   const [showInstructions, setShowInstructions] = useState(false);
   const [addressSaved, setAddressSaved] = useState(false);
 
-  // 3. Autoship State
   const [autoshipChoice, setAutoshipChoice] = useState("yes");
-  const [autoshipFrequency, setAutoshipFrequency] = useState("Every 4 weeks");
-  const [isFreqDropdownOpen, setIsFreqDropdownOpen] = useState(false);
+  const [autoshipFrequency, setAutoshipFrequency] =
+    useState("Every 4 weeks");
+  const [isFreqDropdownOpen, setIsFreqDropdownOpen] =
+    useState(false);
 
-  // 4. Promo Code State
   const [promoInput, setPromoInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState(null);
   const [promoError, setPromoError] = useState("");
 
-  // 5. Payment & Billing State
   const [paymentInfo, setPaymentInfo] = useState({
     nameOnCard: "",
     cardNumber: "",
@@ -111,6 +75,7 @@ export default function CheckoutInternalContent({
     expYear: "",
     cvv: "",
   });
+
   const [billingAddress, setBillingAddress] = useState({
     street: "",
     apt: "",
@@ -119,77 +84,249 @@ export default function CheckoutInternalContent({
     zipCode: "",
     phone: "",
   });
+
   const [paymentSaved, setPaymentSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleShippingChange = (e) => {
-    setShippingAddress({ ...shippingAddress, [e.target.name]: e.target.value });
-  };
+  // Normalize items received from MongoDB.
+  const normalizeCartItems = (cartItems) => {
+    return (Array.isArray(cartItems) ? cartItems : []).map(
+      (item) => {
+        const quantity = Math.max(
+          1,
+          Number(item.qty || item.quantity || 1)
+        );
 
-  const handlePaymentChange = (e) => {
-    setPaymentInfo({ ...paymentInfo, [e.target.name]: e.target.value });
-  };
-
-  const handleBillingChange = (e) => {
-    setBillingAddress({ ...billingAddress, [e.target.name]: e.target.value });
-  };
-
-  const updateItemQuantity = (id, newQty) => {
-    if (newQty === 0) {
-      setItems((prev) => prev.filter((item) => item.id !== id));
-    } else {
-      setItems((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, quantity: newQty } : item))
-      );
-    }
-    setOpenQtyDropdownId(null);
-  };
-
-  const toggleItemAutoship = (id) => {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, autoshipEnabled: !item.autoshipEnabled } : item
-      )
+        return {
+          ...item,
+          id: String(item.id || item._id || ""),
+          cartItemId: String(item.cartItemId || ""),
+          qty: quantity,
+          quantity,
+          price: getItemPrice(item),
+          cartKey:
+            item.cartKey ||
+            `${item.id || item._id || ""}::${item.size || ""}::${item.flavour || ""}::${item.plan || "once"}::${item.hutPassChoice || ""}`,
+          autoshipEligible: true,
+          autoshipEnabled: item.plan === "hutpass",
+        };
+      }
     );
   };
 
+  // Load and synchronize cart from MongoDB.
+  useEffect(() => {
+    let isMounted = true;
+
+    const syncCart = async (event) => {
+      try {
+        if (Array.isArray(event?.detail)) {
+          if (isMounted) {
+            setItems(normalizeCartItems(event.detail));
+            setCartError("");
+            setIsCartLoading(false);
+          }
+          return;
+        }
+
+        const cart = await getCart();
+
+        if (isMounted) {
+          setItems(normalizeCartItems(cart));
+          setCartError("");
+        }
+      } catch (error) {
+        console.error("Checkout cart loading failed:", error);
+
+        if (isMounted) {
+          setCartError(
+            error.message || "Unable to load your cart."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setIsCartLoading(false);
+        }
+      }
+    };
+
+    syncCart();
+
+    window.addEventListener("pethut-cart-updated", syncCart);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener(
+        "pethut-cart-updated",
+        syncCart
+      );
+    };
+  }, []);
+
+  const syncCartState = (updatedCart) => {
+    const normalized = normalizeCartItems(updatedCart);
+    setItems(normalized);
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("pethut-cart-updated", {
+          detail: updatedCart,
+        })
+      );
+    }
+  };
+
+  // Shipping input.
+  const handleShippingChange = (e) => {
+    setShippingAddress((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }));
+
+    setAddressSaved(false);
+  };
+
+  // Payment input.
+  const handlePaymentChange = (e) => {
+    setPaymentInfo((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }));
+
+    setPaymentSaved(false);
+  };
+
+  // Billing input.
+  const handleBillingChange = (e) => {
+    setBillingAddress((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }));
+  };
+
+  // Update quantity or remove item using MongoDB cartItemId.
+  const updateItemQuantity = async (item, newQty) => {
+    try {
+      if (!item.cartItemId) {
+        throw new Error("Cart item ID is missing.");
+      }
+
+      let updatedCart;
+
+      if (newQty === 0) {
+        updatedCart = await removeCartItem(item.cartItemId);
+      } else {
+        updatedCart = await updateCartQuantity(
+          item.cartItemId,
+          newQty
+        );
+      }
+
+      syncCartState(updatedCart);
+    } catch (error) {
+      console.error("Cart quantity update failed:", error);
+
+      alert(error.message || "Unable to update your cart.");
+    } finally {
+      setOpenQtyDropdownId(null);
+    }
+  };
+
+  // Toggle HutPass / Buy Once in MongoDB.
+  const toggleItemAutoship = async (item) => {
+    try {
+      if (!item.cartItemId) {
+        throw new Error("Cart item ID is missing.");
+      }
+
+      const nextPlan =
+        item.plan === "hutpass" ? "once" : "hutpass";
+
+      const response = await fetch(
+        `/api/cart/${item.cartItemId}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            plan: nextPlan,
+            hutPassChoice:
+              nextPlan === "hutpass" ? "autoship" : "",
+          }),
+        }
+      );
+
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Unable to update HutPass."
+        );
+      }
+
+      syncCartState(result.cart || []);
+    } catch (error) {
+      console.error("HutPass update failed:", error);
+      alert(error.message || "Unable to update HutPass.");
+    }
+  };
+
+  // Promo code UI.
+  // Discounts are not applied until server-side validation exists.
   const handleApplyPromo = (codeToApply = promoInput) => {
     const cleanCode = codeToApply.trim().toUpperCase();
+
     if (!cleanCode) return;
 
-    if (cleanCode === "SAVE20" || cleanCode === "FIRST20") {
-      setAppliedPromo({ code: cleanCode, discountRate: 0.2 });
+    if (
+      cleanCode === "SAVE20" ||
+      cleanCode === "FIRST20"
+    ) {
+      setAppliedPromo({
+        code: cleanCode,
+        discountRate: 0,
+      });
+
       setPromoInput(cleanCode);
-      setPromoError("");
+      setPromoError(
+        "Promo code received. Discount will apply after server validation is connected."
+      );
     } else {
+      setAppliedPromo(null);
       setPromoError("Invalid promo code. Try SAVE20");
     }
   };
 
+  // Order calculations.
+  // Product prices come directly from MongoDB Product.price.
   const summary = useMemo(() => {
     const itemsSubtotal = items.reduce(
-      (acc, item) => acc + Number(item.price || 0) * Number(item.quantity || 1),
+      (acc, item) =>
+        acc +
+        getItemPrice(item) *
+          Number(item.qty || item.quantity || 1),
       0
     );
 
-    const autoshipEligibleSubtotal =
-      autoshipChoice === "yes"
-        ? items
-            .filter((item) => item.autoshipEnabled)
-            .reduce(
-              (acc, item) => acc + Number(item.price || 0) * Number(item.quantity || 1),
-              0
-            )
-        : 0;
+    // HutPass discounts will be calculated on the server later.
+    const autoshipDiscount = 0;
+    const promoDiscount = 0;
 
-    const autoshipDiscount = Math.min(autoshipEligibleSubtotal * 0.35, 20.0);
-    const promoDiscount = appliedPromo ? itemsSubtotal * appliedPromo.discountRate : 0;
-    const shippingCost = itemsSubtotal >= 49 || itemsSubtotal === 0 ? 0 : 4.95;
+    const shippingCost =
+      itemsSubtotal >= 49 || itemsSubtotal === 0
+        ? 0
+        : 4.95;
 
     const totalBeforeTax = Math.max(
       0,
-      itemsSubtotal - autoshipDiscount - promoDiscount + shippingCost
+      itemsSubtotal -
+        autoshipDiscount -
+        promoDiscount +
+        shippingCost
     );
+
     const estimatedTax = totalBeforeTax * 0.06;
     const orderTotal = totalBeforeTax + estimatedTax;
 
@@ -202,64 +339,160 @@ export default function CheckoutInternalContent({
       estimatedTax,
       orderTotal,
     };
-  }, [items, autoshipChoice, appliedPromo]);
+  }, [items]);
 
+  // Place order.
   const handlePlaceOrder = async () => {
-    if (!shippingAddress.fullName || !shippingAddress.street || !shippingAddress.zipCode) {
-      alert("Please fill in your Shipping Address details before placing the order.");
-      return;
-    }
-    if (!paymentInfo.cardNumber || !paymentInfo.nameOnCard) {
-      alert("Please enter your Payment Card details.");
-      return;
-    }
-
-    const orderPayload = {
-      shippingAddress,
-      autoship: {
-        enabled: autoshipChoice === "yes",
-        frequency: autoshipChoice === "yes" ? autoshipFrequency : null,
-      },
-      items,
-      paymentMethod: {
-        nameOnCard: paymentInfo.nameOnCard,
-        last4: paymentInfo.cardNumber.slice(-4),
-        expMonth: paymentInfo.expMonth,
-        expYear: paymentInfo.expYear,
-      },
-      billingAddress: billingAddress.street ? billingAddress : shippingAddress,
-      promoCode: appliedPromo?.code || null,
-      pricing: summary,
-      createdAt: new Date().toISOString(),
-    };
+    if (isSubmitting) return;
 
     try {
       setIsSubmitting(true);
+
+      // Always fetch the latest cart from the backend.
+      const latestCart = await getCart();
+
+      if (!latestCart.length) {
+        alert(
+          "Your cart is empty. Please add products before checkout."
+        );
+        return;
+      }
+
+      if (
+        !shippingAddress.fullName.trim() ||
+        !shippingAddress.street.trim() ||
+        !shippingAddress.zipCode.trim()
+      ) {
+        alert(
+          "Please fill in your Shipping Address details before placing the order."
+        );
+        return;
+      }
+
+      if (
+        !paymentInfo.cardNumber.trim() ||
+        !paymentInfo.nameOnCard.trim()
+      ) {
+        alert("Please enter your Payment Card details.");
+        return;
+      }
+
+      const latestItems = normalizeCartItems(latestCart);
+
+      const latestSubtotal = latestItems.reduce(
+        (total, item) =>
+          total + getItemPrice(item) * item.qty,
+        0
+      );
+
+      const latestShipping =
+        latestSubtotal >= 49 || latestSubtotal === 0
+          ? 0
+          : 4.95;
+
+      const latestBeforeTax = latestSubtotal + latestShipping;
+      const latestTax = latestBeforeTax * 0.06;
+
+      const latestSummary = {
+        itemsSubtotal: latestSubtotal,
+        autoshipDiscount: 0,
+        promoDiscount: 0,
+        shippingCost: latestShipping,
+        totalBeforeTax: latestBeforeTax,
+        estimatedTax: latestTax,
+        orderTotal: latestBeforeTax + latestTax,
+      };
+
+      const orderPayload = {
+        shippingAddress,
+
+        autoship: {
+          enabled: autoshipChoice === "yes",
+          frequency:
+            autoshipChoice === "yes"
+              ? autoshipFrequency
+              : null,
+        },
+
+        items: latestItems.map((item) => ({
+          productId: item.id,
+          cartItemId: item.cartItemId,
+          name: item.name,
+          brand: item.brand,
+          price: item.price,
+          qty: item.qty,
+          size: item.size,
+          flavour: item.flavour,
+          plan: item.plan,
+          hutPassChoice: item.hutPassChoice,
+        })),
+
+        paymentMethod: {
+          nameOnCard: paymentInfo.nameOnCard,
+          last4: paymentInfo.cardNumber
+            .replace(/\s/g, "")
+            .slice(-4),
+          expMonth: paymentInfo.expMonth,
+          expYear: paymentInfo.expYear,
+        },
+
+        billingAddress: billingAddress.street
+          ? billingAddress
+          : shippingAddress,
+
+        promoCode: appliedPromo?.code || null,
+        pricing: latestSummary,
+        createdAt: new Date().toISOString(),
+      };
+
       if (onOrderSubmit) {
         await onOrderSubmit(orderPayload);
       } else {
-        console.log("Order Payload Ready for Database:", orderPayload);
-        alert(`Order Placed Successfully! Total: $${summary.orderTotal.toFixed(2)}`);
+        console.log(
+          "Order Payload Ready for Database:",
+          orderPayload
+        );
+
+        alert(
+          `Order information prepared. Total: ${formatPrice(
+            latestSummary.orderTotal
+          )}. Payment/order processing is not connected yet.`
+        );
       }
     } catch (error) {
       console.error("Order failed:", error);
-      alert("Something went wrong while placing your order.");
+
+      alert(
+        error.message ||
+          "Something went wrong while placing the order."
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const totalQuantity = items.reduce(
+    (sum, item) =>
+      sum + Number(item.qty || item.quantity || 1),
+    0
+  );
+
   return (
-    <div className="min-h-screen bg-white py-6 px-4 sm:px-6 lg:px-8 text-[#333333]">
-      <div className="max-w-[1140px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* ================= LEFT COLUMN (8 Cols) ================= */}
-        <div className="lg:col-span-8 space-y-4">
-          {/* 1. YOUR SHIPPING ADDRESS SECTION */}
-          <div className="bg-secondary rounded-lg border border-gray-200 p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-[17px] font-bold text-[#1A1A1A]">Your Shipping Address</h2>
+    <div className="min-h-screen bg-white px-4 py-6 text-[#333333] sm:px-6 lg:px-8">
+      <div className="mx-auto grid max-w-[1140px] grid-cols-1 items-start gap-5 lg:grid-cols-12">
+
+        {/* LEFT COLUMN */}
+        <div className="space-y-4 lg:col-span-8">
+
+          {/* SHIPPING ADDRESS */}
+          <div className="rounded-lg border border-gray-200 bg-secondary p-5 sm:p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-[17px] font-bold text-[#1A1A1A]">
+                Your Shipping Address
+              </h2>
+
               {addressSaved && (
-                <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
                   ✓ Address Selected
                 </span>
               )}
@@ -272,40 +505,43 @@ export default function CheckoutInternalContent({
                 value={shippingAddress.fullName}
                 onChange={handleShippingChange}
                 placeholder="First and Last Name"
-                className="w-full h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none"
               />
+
               <input
                 type="text"
                 name="street"
                 value={shippingAddress.street}
                 onChange={handleShippingChange}
                 placeholder="Street Address"
-                className="w-full h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none"
               />
+
               <input
                 type="text"
                 name="apt"
                 value={shippingAddress.apt}
                 onChange={handleShippingChange}
                 placeholder="Apt, Suite, Unit, Building (Optional)"
-                className="w-full h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none"
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <input
                   type="text"
                   name="city"
                   value={shippingAddress.city}
                   onChange={handleShippingChange}
                   placeholder="City"
-                  className="w-full h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                  className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none"
                 />
+
                 <div className="relative">
                   <select
                     name="state"
                     value={shippingAddress.state}
                     onChange={handleShippingChange}
-                    className="w-full h-10 px-3 text-sm border border-gray-300 rounded bg-white text-gray-600 appearance-none focus:outline-none focus:border-primary"
+                    className="h-10 w-full appearance-none rounded border border-gray-300 bg-white px-3 text-sm text-gray-600 focus:border-primary focus:outline-none"
                   >
                     <option value="">State</option>
                     {US_STATES.map((st) => (
@@ -314,17 +550,19 @@ export default function CheckoutInternalContent({
                       </option>
                     ))}
                   </select>
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs">
+
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500">
                     ▼
                   </span>
                 </div>
+
                 <input
                   type="text"
                   name="zipCode"
                   value={shippingAddress.zipCode}
                   onChange={handleShippingChange}
                   placeholder="ZIP Code"
-                  className="w-full h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                  className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none"
                 />
               </div>
 
@@ -335,11 +573,12 @@ export default function CheckoutInternalContent({
                   value={shippingAddress.phone}
                   onChange={handleShippingChange}
                   placeholder="Phone Number"
-                  className="w-full sm:w-[66%] h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                  className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none sm:w-[66%]"
                 />
+
                 <span
                   title="Used only for delivery updates"
-                  className="text-xs text-[#1C49C2] hover:underline cursor-pointer"
+                  className="cursor-pointer text-xs text-[#1C49C2] hover:underline"
                 >
                   Why Ask?
                 </span>
@@ -348,11 +587,17 @@ export default function CheckoutInternalContent({
               <div>
                 <button
                   type="button"
-                  onClick={() => setShowInstructions(!showInstructions)}
-                  className="text-xs text-[#1C49C2] font-medium hover:underline flex items-center gap-1 cursor-pointer"
+                  onClick={() =>
+                    setShowInstructions(!showInstructions)
+                  }
+                  className="flex cursor-pointer items-center gap-1 text-xs font-medium text-[#1C49C2] hover:underline"
                 >
-                  Add delivery instructions <span>{showInstructions ? "▲" : "▼"}</span>
+                  Add delivery instructions
+                  <span>
+                    {showInstructions ? "▲" : "▼"}
+                  </span>
                 </button>
+
                 {showInstructions && (
                   <textarea
                     name="instructions"
@@ -360,7 +605,7 @@ export default function CheckoutInternalContent({
                     onChange={handleShippingChange}
                     rows={2}
                     placeholder="Gate code, leave at front porch, etc."
-                    className="mt-2 w-full p-2.5 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                    className="mt-2 w-full rounded border border-gray-300 bg-white p-2.5 text-sm focus:border-primary focus:outline-none"
                   />
                 )}
               </div>
@@ -369,29 +614,35 @@ export default function CheckoutInternalContent({
                 <BoldButton
                   text="Ship to This Address"
                   onClick={() => setAddressSaved(true)}
-                  className="!py-2.5 !px-6 !text-xs sm:!text-sm"
+                  className="!px-6 !py-2.5 !text-xs sm:!text-sm"
                 />
               </div>
             </div>
           </div>
 
-          {/* 2. AUTOSHIP SECTION */}
-          <div className="bg-secondary rounded-lg border border-gray-200 p-5 sm:p-6">
+          {/* AUTOSHIP */}
+          <div className="rounded-lg border border-gray-200 bg-secondary p-5 sm:p-6">
             <h3 className="text-[15px] font-bold text-[#1A1A1A]">
-              Set up your first <span className="text-primary">Autoship</span> order and save up to{" "}
-              <span className="text-primary">35% ($20.00)</span> today on eligible items!
+              Set up your first{" "}
+              <span className="text-primary">Autoship</span>{" "}
+              order and save up to{" "}
+              <span className="text-primary">
+                35% (£20.00)
+              </span>{" "}
+              today on eligible items!
             </h3>
+
             <button
               type="button"
-              className="text-xs text-[#1C49C2] hover:underline mt-0.5 mb-3 cursor-pointer"
+              className="mb-3 mt-0.5 cursor-pointer text-xs text-[#1C49C2] hover:underline"
             >
               More Info
             </button>
 
-            {/* Option 1: Yes, make my life easy */}
+            {/* YES OPTION */}
             <div
               onClick={() => setAutoshipChoice("yes")}
-              className={`rounded-lg border p-4 transition cursor-pointer ${
+              className={`cursor-pointer rounded-lg border p-4 transition ${
                 autoshipChoice === "yes"
                   ? "border-primary bg-white/80"
                   : "border-gray-200 bg-white/50"
@@ -403,38 +654,52 @@ export default function CheckoutInternalContent({
                   name="autoshipOption"
                   checked={autoshipChoice === "yes"}
                   onChange={() => setAutoshipChoice("yes")}
-                  className="mt-1 accent-primary w-4 h-4 cursor-pointer"
+                  className="mt-1 h-4 w-4 cursor-pointer accent-primary"
                 />
+
                 <div className="flex-1">
-                  <p className="text-sm font-bold text-emerald-700">Yes, make my life easy</p>
-                  <p className="text-xs text-gray-600 mt-0.5">
-                    You&apos;ll save an additional{" "}
-                    <span className="text-primary font-semibold">
-                      ${summary.autoshipDiscount.toFixed(2)}
+                  <p className="text-sm font-bold text-emerald-700">
+                    Yes, make my life easy
+                  </p>
+
+                  <p className="mt-0.5 text-xs text-gray-600">
+                    You'll save an additional{" "}
+                    <span className="font-semibold text-primary">
+                      {formatPrice(summary.autoshipDiscount)}
                     </span>{" "}
                     on this order!
                   </p>
 
-                  {/* Frequency Custom Dropdown + Product Thumbnails */}
                   <div className="mt-3 flex flex-wrap items-center gap-4">
-                    <div className="relative w-52" onClick={(e) => e.stopPropagation()}>
-                      <label className="block text-[10px] text-gray-500 bg-white px-1 rounded absolute -top-2 left-2.5 z-10">
+                    <div
+                      className="relative w-52"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <label className="absolute -top-2 left-2.5 z-10 rounded bg-white px-1 text-[10px] text-gray-500">
                         Frequency
                       </label>
+
                       <button
                         type="button"
-                        onClick={() => setIsFreqDropdownOpen(!isFreqDropdownOpen)}
-                        className="w-full h-10 px-3 text-left text-xs font-medium text-gray-800 bg-white border border-gray-300 rounded flex items-center justify-between hover:border-primary cursor-pointer"
+                        onClick={() =>
+                          setIsFreqDropdownOpen(
+                            !isFreqDropdownOpen
+                          )
+                        }
+                        className="flex h-10 w-full cursor-pointer items-center justify-between rounded border border-gray-300 bg-white px-3 text-left text-xs font-medium text-gray-800 hover:border-primary"
                       >
                         <span>{autoshipFrequency}</span>
-                        <span className="text-primary text-[10px]">▼</span>
+                        <span className="text-[10px] text-primary">
+                          ▼
+                        </span>
                       </button>
 
-                      {/* Dropdown Menu with text-third on items */}
                       {isFreqDropdownOpen && (
-                        <ul className="absolute left-0 top-11 w-full bg-white border border-gray-300 rounded shadow-lg z-30 py-1 max-h-48 overflow-y-auto">
+                        <ul className="absolute left-0 top-11 z-30 max-h-48 w-full overflow-y-auto rounded border border-gray-300 bg-white py-1 shadow-lg">
                           {FREQUENCY_OPTIONS.map((freq) => {
-                            const isSelected = freq === autoshipFrequency;
+                            const selected =
+                              freq === autoshipFrequency;
+
                             return (
                               <li
                                 key={freq}
@@ -442,9 +707,9 @@ export default function CheckoutInternalContent({
                                   setAutoshipFrequency(freq);
                                   setIsFreqDropdownOpen(false);
                                 }}
-                                className={`px-3 py-1.5 text-xs text-third cursor-pointer transition ${
-                                  isSelected
-                                    ? "bg-[#1967D2] !text-white font-medium"
+                                className={`cursor-pointer px-3 py-1.5 text-xs text-third transition ${
+                                  selected
+                                    ? "bg-[#1967D2] font-medium !text-white"
                                     : "hover:bg-gray-100"
                                 }`}
                               >
@@ -456,34 +721,33 @@ export default function CheckoutInternalContent({
                       )}
                     </div>
 
-                    {/* Dynamic Cart Thumbnails */}
                     <div className="flex items-center gap-2">
-                      {items.slice(0, 3).map((item) => (
+                      {items.map((item) => (
                         <img
-                          key={item.id}
-                          src={item.image}
-                          alt={item.name}
-                          className="w-10 h-12 object-contain border border-gray-200 rounded p-0.5 bg-white"
+                          key={item.cartItemId || item.cartKey}
+                          src={item.image || item.images?.[0] || ""}
+                          alt={item.name || "Product"}
+                          className="h-12 w-10 rounded border border-gray-200 bg-white p-0.5 object-contain"
                         />
                       ))}
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-gray-500 mt-3 leading-relaxed">
+                  <p className="mt-3 text-[11px] leading-relaxed text-gray-500">
                     You can easily change, pause, or cancel your Autoship at any time.
                   </p>
-                  <p className="text-[11px] text-gray-500 mt-1.5 leading-relaxed">
-                    You&apos;ll save 35% (up to $20) on your first Autoship order and 5% on future
-                    eligible orders. Discount applies once per household.
+
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-gray-500">
+                    You'll save 35% (up to £20) on your first Autoship order and 5% on future eligible orders. Discount applies once per household.
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Option 2: No, thank you */}
+            {/* NO OPTION */}
             <div
               onClick={() => setAutoshipChoice("no")}
-              className={`mt-3 rounded-lg border p-3.5 transition cursor-pointer ${
+              className={`mt-3 cursor-pointer rounded-lg border p-3.5 transition ${
                 autoshipChoice === "no"
                   ? "border-primary bg-white/80"
                   : "border-gray-200 bg-white/50"
@@ -495,101 +759,154 @@ export default function CheckoutInternalContent({
                   name="autoshipOption"
                   checked={autoshipChoice === "no"}
                   onChange={() => setAutoshipChoice("no")}
-                  className="mt-0.5 accent-primary w-4 h-4 cursor-pointer"
+                  className="mt-0.5 h-4 w-4 cursor-pointer accent-primary"
                 />
+
                 <div>
-                  <p className="text-sm font-bold text-emerald-700">No, thank you</p>
-                  <p className="text-xs text-gray-500">I&apos;ll place this order once.</p>
+                  <p className="text-sm font-bold text-emerald-700">
+                    No, thank you
+                  </p>
+
+                  <p className="text-xs text-gray-500">
+                    I'll place this order once.
+                  </p>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 3. YOUR ITEMS SECTION (Same Layout, Dynamic Cart Info) */}
-          <div className="bg-secondary rounded-lg border border-gray-200 p-5 sm:p-6">
-            <h2 className="text-[17px] font-bold text-[#1A1A1A] mb-4">Your Items</h2>
+          {/* YOUR ITEMS */}
+          <div className="rounded-lg border border-gray-200 bg-secondary p-5 sm:p-6">
+            <h2 className="mb-4 text-[17px] font-bold text-[#1A1A1A]">
+              Your Items
+            </h2>
 
-            {items.length === 0 ? (
-              <p className="text-sm text-gray-500 py-4">Your cart is empty.</p>
+            {isCartLoading ? (
+              <p className="py-4 text-sm text-gray-500">
+                Loading your cart...
+              </p>
+            ) : cartError ? (
+              <p className="py-4 text-sm text-red-500">
+                {cartError}
+              </p>
+            ) : items.length === 0 ? (
+              <p className="py-4 text-sm text-gray-500">
+                Your cart is empty.
+              </p>
             ) : (
               <div className="divide-y divide-gray-200">
                 {items.map((item) => (
                   <div
-                    key={item.id}
-                    className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                    key={item.cartItemId || item.cartKey}
+                    className="flex flex-col justify-between gap-4 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start"
                   >
-                    {/* Product Info */}
-                    <div className="flex items-start gap-4 flex-1">
+                    <div className="flex flex-1 items-start gap-4">
                       <img
-                        src={item.image}
-                        alt={item.name}
-                        className="w-16 h-20 object-contain border border-gray-200 bg-white rounded p-1 shrink-0"
+                        src={item.image || item.images?.[0] || ""}
+                        alt={item.name || "Product"}
+                        className="h-20 w-16 shrink-0 rounded border border-gray-200 bg-white p-1 object-contain"
                       />
+
                       <div className="space-y-1">
-                        <p className="text-xs sm:text-sm font-semibold text-[#1A1A1A] leading-snug">
+                        <p className="text-xs font-semibold leading-snug text-[#1A1A1A] sm:text-sm">
                           {item.name}
                         </p>
-                        <p className="text-sm font-bold text-primary">
-                          ${Number(item.price || 0).toFixed(2)}
-                        </p>
 
-                        {item.deliveryNote && (
-                          <p className="text-[11px] text-emerald-700 font-medium flex items-center gap-1">
-                            <span>🚚</span> {item.deliveryNote}
+                        {item.brand && (
+                          <p className="text-[11px] text-gray-500">
+                            {item.brand}
                           </p>
                         )}
 
+                        {item.size && (
+                          <p className="text-[11px] text-gray-500">
+                            Size: {item.size}
+                          </p>
+                        )}
+
+                        {item.flavour && (
+                          <p className="text-[11px] text-gray-500">
+                            Flavour: {item.flavour}
+                          </p>
+                        )}
+
+                        <p className="text-sm font-bold text-primary">
+                          {formatPrice(getItemPrice(item))}
+                        </p>
+
                         {item.autoshipEligible !== false && (
-                          <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
+                          <label className="flex cursor-pointer select-none items-center gap-2 pt-1">
                             <input
                               type="checkbox"
-                              checked={Boolean(item.autoshipEnabled) && autoshipChoice === "yes"}
+                              checked={
+                                item.plan === "hutpass" &&
+                                autoshipChoice === "yes"
+                              }
                               onChange={() => {
-                                if (autoshipChoice === "no") setAutoshipChoice("yes");
-                                toggleItemAutoship(item.id);
+                                if (autoshipChoice === "no") {
+                                  setAutoshipChoice("yes");
+                                }
+
+                                toggleItemAutoship(item);
                               }}
-                              className="w-3.5 h-3.5 accent-primary rounded cursor-pointer"
+                              className="h-3.5 w-3.5 cursor-pointer rounded accent-primary"
                             />
+
                             <span className="text-[11px] text-gray-600">
-                              <strong className="text-primary">Autoship</strong> Save 35% today (up
-                              to $20) + 5%
+                              <strong className="text-primary">
+                                HutPass
+                              </strong>{" "}
+                              Save 35% today (up to £20) + 5%
                             </span>
                           </label>
                         )}
                       </div>
                     </div>
 
-                    {/* Custom Quantity Dropdown with text-third on options */}
+                    {/* QUANTITY */}
                     <div className="relative w-28 shrink-0 self-end sm:self-start">
-                      <label className="block text-[10px] text-gray-500 bg-white px-1 rounded absolute -top-2 left-2 z-10">
+                      <label className="absolute -top-2 left-2 z-10 rounded bg-white px-1 text-[10px] text-gray-500">
                         Quantity
                       </label>
+
                       <button
                         type="button"
                         onClick={() =>
-                          setOpenQtyDropdownId(openQtyDropdownId === item.id ? null : item.id)
+                          setOpenQtyDropdownId(
+                            openQtyDropdownId === item.cartItemId
+                              ? null
+                              : item.cartItemId
+                          )
                         }
-                        className="w-full h-9 px-3 text-left text-xs font-medium text-gray-800 bg-white border border-gray-300 rounded flex items-center justify-between hover:border-primary cursor-pointer"
+                        className="flex h-9 w-full cursor-pointer items-center justify-between rounded border border-gray-300 bg-white px-3 text-left text-xs font-medium text-gray-800 hover:border-primary"
                       >
-                        <span>{item.quantity}</span>
-                        <span className="text-primary text-[10px]">▼</span>
+                        <span>{item.qty}</span>
+                        <span className="text-[10px] text-primary">
+                          ▼
+                        </span>
                       </button>
 
-                      {openQtyDropdownId === item.id && (
-                        <ul className="absolute right-0 top-10 w-full bg-white border border-gray-300 rounded shadow-lg z-30 py-1 max-h-48 overflow-y-auto">
-                          {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((num) => (
-                            <li
-                              key={num}
-                              onClick={() => updateItemQuantity(item.id, num)}
-                              className={`px-3 py-1 text-xs text-third cursor-pointer ${
-                                item.quantity === num
-                                  ? "bg-[#1967D2] !text-white font-semibold"
-                                  : "hover:bg-gray-100"
-                              }`}
-                            >
-                              {num === 0 ? "0 (Remove)" : num}
-                            </li>
-                          ))}
+                      {openQtyDropdownId === item.cartItemId && (
+                        <ul className="absolute right-0 top-10 z-30 max-h-48 w-full overflow-y-auto rounded border border-gray-300 bg-white py-1 shadow-lg">
+                          {[0, 1, 2, 3, 4, 5, 6, 7, 8].map(
+                            (num) => (
+                              <li
+                                key={num}
+                                onClick={() =>
+                                  updateItemQuantity(item, num)
+                                }
+                                className={`cursor-pointer px-3 py-1 text-xs text-third ${
+                                  item.qty === num
+                                    ? "bg-[#1967D2] font-semibold !text-white"
+                                    : "hover:bg-gray-100"
+                                }`}
+                              >
+                                {num === 0
+                                  ? "0 (Remove)"
+                                  : num}
+                              </li>
+                            )
+                          )}
                         </ul>
                       )}
                     </div>
@@ -599,18 +916,23 @@ export default function CheckoutInternalContent({
             )}
           </div>
 
-          {/* 4. YOUR PAYMENT INFORMATION SECTION */}
-          <div className="bg-secondary rounded-lg border border-gray-200 p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-[17px] font-bold text-[#1A1A1A]">Your Payment Information</h2>
+          {/* PAYMENT INFORMATION */}
+          <div className="rounded-lg border border-gray-200 bg-secondary p-5 sm:p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-[17px] font-bold text-[#1A1A1A]">
+                Your Payment Information
+              </h2>
+
               {paymentSaved && (
-                <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
                   ✓ Card Saved
                 </span>
               )}
             </div>
 
-            <p className="text-xs font-bold text-primary mb-3">Credit or Debit Card</p>
+            <p className="mb-3 text-xs font-bold text-primary">
+              Credit or Debit Card
+            </p>
 
             <div className="space-y-3">
               <input
@@ -619,8 +941,10 @@ export default function CheckoutInternalContent({
                 value={paymentInfo.nameOnCard}
                 onChange={handlePaymentChange}
                 placeholder="Name on Card"
-                className="w-full h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                autoComplete="cc-name"
+                className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none"
               />
+
               <input
                 type="text"
                 name="cardNumber"
@@ -628,28 +952,33 @@ export default function CheckoutInternalContent({
                 value={paymentInfo.cardNumber}
                 onChange={handlePaymentChange}
                 placeholder="Card Number"
-                className="w-full h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                autoComplete="cc-number"
+                className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none"
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="relative">
                   <select
                     name="expMonth"
                     value={paymentInfo.expMonth}
                     onChange={handlePaymentChange}
-                    className="w-full h-10 px-3 text-sm border border-gray-300 rounded bg-white text-gray-600 appearance-none focus:outline-none focus:border-primary"
+                    autoComplete="cc-exp-month"
+                    className="h-10 w-full appearance-none rounded border border-gray-300 bg-white px-3 text-sm text-gray-600 focus:border-primary focus:outline-none"
                   >
                     <option value="">Exp Month</option>
+
                     {Array.from({ length: 12 }, (_, i) => {
-                      const m = String(i + 1).padStart(2, "0");
+                      const month = String(i + 1).padStart(2, "0");
+
                       return (
-                        <option key={m} value={m}>
-                          {m}
+                        <option key={month} value={month}>
+                          {month}
                         </option>
                       );
                     })}
                   </select>
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs">
+
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500">
                     ▼
                   </span>
                 </div>
@@ -659,19 +988,23 @@ export default function CheckoutInternalContent({
                     name="expYear"
                     value={paymentInfo.expYear}
                     onChange={handlePaymentChange}
-                    className="w-full h-10 px-3 text-sm border border-gray-300 rounded bg-white text-gray-600 appearance-none focus:outline-none focus:border-primary"
+                    autoComplete="cc-exp-year"
+                    className="h-10 w-full appearance-none rounded border border-gray-300 bg-white px-3 text-sm text-gray-600 focus:border-primary focus:outline-none"
                   >
                     <option value="">Exp Year</option>
+
                     {Array.from({ length: 10 }, (_, i) => {
-                      const yr = 2026 + i;
+                      const year = new Date().getFullYear() + i;
+
                       return (
-                        <option key={yr} value={yr}>
-                          {yr}
+                        <option key={year} value={year}>
+                          {year}
                         </option>
                       );
                     })}
                   </select>
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs">
+
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500">
                     ▼
                   </span>
                 </div>
@@ -685,19 +1018,21 @@ export default function CheckoutInternalContent({
                   value={paymentInfo.cvv}
                   onChange={handlePaymentChange}
                   placeholder="CVV"
-                  className="w-full sm:w-2/3 h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                  autoComplete="cc-csc"
+                  className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none sm:w-2/3"
                 />
-                <span
-                  title="3 or 4 digit security code on your card"
-                  className="text-xs text-[#1C49C2] hover:underline cursor-pointer"
-                >
+
+                <span className="cursor-pointer text-xs text-[#1C49C2] hover:underline">
                   Where is this?
                 </span>
               </div>
             </div>
 
-            {/* Billing Address Sub-section */}
-            <p className="text-xs font-bold text-primary mt-6 mb-3">Billing Address</p>
+            {/* BILLING ADDRESS */}
+            <p className="mb-3 mt-6 text-xs font-bold text-primary">
+              Billing Address
+            </p>
+
             <div className="space-y-3">
               <input
                 type="text"
@@ -705,50 +1040,56 @@ export default function CheckoutInternalContent({
                 value={billingAddress.street}
                 onChange={handleBillingChange}
                 placeholder="Street Address"
-                className="w-full h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none"
               />
+
               <input
                 type="text"
                 name="apt"
                 value={billingAddress.apt}
                 onChange={handleBillingChange}
                 placeholder="Apt, Suite, Unit, Building (Optional)"
-                className="w-full h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none"
               />
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <input
                   type="text"
                   name="city"
                   value={billingAddress.city}
                   onChange={handleBillingChange}
                   placeholder="City"
-                  className="w-full h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                  className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none"
                 />
+
                 <div className="relative">
                   <select
                     name="state"
                     value={billingAddress.state}
                     onChange={handleBillingChange}
-                    className="w-full h-10 px-3 text-sm border border-gray-300 rounded bg-white text-gray-600 appearance-none focus:outline-none focus:border-primary"
+                    className="h-10 w-full appearance-none rounded border border-gray-300 bg-white px-3 text-sm text-gray-600 focus:border-primary focus:outline-none"
                   >
                     <option value="">State</option>
+
                     {US_STATES.map((st) => (
                       <option key={st} value={st}>
                         {st}
                       </option>
                     ))}
                   </select>
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs">
+
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500">
                     ▼
                   </span>
                 </div>
+
                 <input
                   type="text"
                   name="zipCode"
                   value={billingAddress.zipCode}
                   onChange={handleBillingChange}
                   placeholder="ZIP Code"
-                  className="w-full h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                  className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none"
                 />
               </div>
 
@@ -759,9 +1100,10 @@ export default function CheckoutInternalContent({
                   value={billingAddress.phone}
                   onChange={handleBillingChange}
                   placeholder="Phone (Optional)"
-                  className="w-full sm:w-2/3 h-10 px-3 text-sm bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                  className="h-10 w-full rounded border border-gray-300 bg-white px-3 text-sm focus:border-primary focus:outline-none sm:w-2/3"
                 />
-                <span className="text-xs text-[#1C49C2] hover:underline cursor-pointer">
+
+                <span className="cursor-pointer text-xs text-[#1C49C2] hover:underline">
                   Why Ask?
                 </span>
               </div>
@@ -770,8 +1112,9 @@ export default function CheckoutInternalContent({
                 <BoldButton
                   text="Use Card"
                   onClick={() => setPaymentSaved(true)}
-                  className="!py-2 !px-6 !text-xs sm:!text-sm"
+                  className="!px-6 !py-2 !text-xs sm:!text-sm"
                 />
+
                 <button
                   type="button"
                   onClick={() => {
@@ -782,9 +1125,10 @@ export default function CheckoutInternalContent({
                       expYear: "",
                       cvv: "",
                     });
+
                     setPaymentSaved(false);
                   }}
-                  className="px-5 py-2 rounded-full text-xs sm:text-sm font-medium border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 transition cursor-pointer"
+                  className="cursor-pointer rounded-full border border-gray-300 bg-white px-5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-50 sm:text-sm"
                 >
                   Cancel
                 </button>
@@ -792,10 +1136,13 @@ export default function CheckoutInternalContent({
             </div>
           </div>
 
-          {/* 5. BOTTOM ORDER SUMMARY SECTION */}
-          <div className="bg-secondary rounded-lg border border-gray-200 p-5 sm:p-6">
-            <h2 className="text-[17px] font-bold text-[#1A1A1A] mb-2">Order Summary</h2>
-            <p className="text-[11px] text-gray-500 leading-relaxed mb-4">
+          {/* BOTTOM ORDER SUMMARY */}
+          <div className="rounded-lg border border-gray-200 bg-secondary p-5 sm:p-6">
+            <h2 className="mb-2 text-[17px] font-bold text-[#1A1A1A]">
+              Order Summary
+            </h2>
+
+            <p className="mb-4 text-[11px] leading-relaxed text-gray-500">
               By placing your order, you agree to our{" "}
               <a href="#privacy" className="text-[#1C49C2] hover:underline">
                 Privacy Policy
@@ -808,22 +1155,27 @@ export default function CheckoutInternalContent({
               <a href="#autoship-terms" className="text-[#1C49C2] hover:underline">
                 Autoship Terms
               </a>
-              . If you selected Autoship, your selected items will automatically ship at your chosen
-              frequency until you cancel.
+              . If you selected Autoship, your selected items will automatically ship at your chosen frequency until you cancel.
             </p>
+
             <BoldButton
-              text={isSubmitting ? "Placing Order..." : "Place Order"}
+              text={
+                isSubmitting
+                  ? "Placing Order..."
+                  : "Place Order"
+              }
               onClick={handlePlaceOrder}
-              className="!py-2.5 !px-8"
+              className="!px-8 !py-2.5"
             />
           </div>
         </div>
 
-        {/* ================= RIGHT COLUMN / SIDEBAR (4 Cols) ================= */}
-        <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-6">
-          {/* 1. TOP ORDER SUMMARY SECTION */}
-          <div className="bg-secondary rounded-lg border border-gray-200 p-5">
-            <p className="text-[11px] text-gray-500 leading-relaxed mb-3">
+        {/* RIGHT SIDEBAR */}
+        <div className="space-y-4 lg:sticky lg:top-6 lg:col-span-4">
+
+          {/* ORDER SUMMARY */}
+          <div className="rounded-lg border border-gray-200 bg-secondary p-5">
+            <p className="mb-3 text-[11px] leading-relaxed text-gray-500">
               By placing your order, you agree to our{" "}
               <a href="#privacy" className="text-[#1C49C2] hover:underline">
                 Privacy Policy
@@ -836,38 +1188,51 @@ export default function CheckoutInternalContent({
               <a href="#autoship" className="text-[#1C49C2] hover:underline">
                 Autoship Terms
               </a>
-              . If you selected Autoship, your selected items will automatically ship at your chosen
-              frequency.
+              .
             </p>
 
             <BoldButton
-              text={isSubmitting ? "Placing Order..." : "Place Order"}
+              text={
+                isSubmitting
+                  ? "Placing Order..."
+                  : "Place Order"
+              }
               onClick={handlePlaceOrder}
-              className="w-full !py-2.5 mb-5"
+              className="mb-5 w-full !py-2.5"
             />
 
-            <h3 className="text-[15px] font-bold text-[#1A1A1A] mb-3">Order Summary</h3>
+            <h3 className="mb-3 text-[15px] font-bold text-[#1A1A1A]">
+              Order Summary
+            </h3>
 
             <div className="space-y-2 text-xs">
               <div className="flex justify-between text-gray-700">
-                <span>
-                  Items ({items.reduce((sum, i) => sum + Number(i.quantity || 1), 0)}):
-                </span>
-                <span>${summary.itemsSubtotal.toFixed(2)}</span>
+                <span>Items ({totalQuantity}):</span>
+                <span>{formatPrice(summary.itemsSubtotal)}</span>
               </div>
 
               <div className="flex justify-between text-gray-700">
                 <span>Flat-Rate Shipping:</span>
-                <span className={summary.shippingCost === 0 ? "text-primary font-semibold" : ""}>
-                  {summary.shippingCost === 0 ? "FREE" : `$${summary.shippingCost.toFixed(2)}`}
+
+                <span
+                  className={
+                    summary.shippingCost === 0
+                      ? "font-semibold text-primary"
+                      : ""
+                  }
+                >
+                  {summary.shippingCost === 0
+                    ? "FREE"
+                    : formatPrice(summary.shippingCost)}
                 </span>
               </div>
 
               {summary.autoshipDiscount > 0 && (
                 <div className="flex justify-between text-gray-700">
-                  <span>35% Off First Autoship Order:</span>
-                  <span className="text-primary font-medium">
-                    -${summary.autoshipDiscount.toFixed(2)}
+                  <span>35% Off First HutPass Order:</span>
+
+                  <span className="font-medium text-primary">
+                    -{formatPrice(summary.autoshipDiscount)}
                   </span>
                 </div>
               )}
@@ -875,58 +1240,73 @@ export default function CheckoutInternalContent({
               {summary.promoDiscount > 0 && (
                 <div className="flex justify-between text-gray-700">
                   <span>Promo ({appliedPromo.code}):</span>
-                  <span className="text-primary font-medium">
-                    -${summary.promoDiscount.toFixed(2)}
+
+                  <span className="font-medium text-primary">
+                    -{formatPrice(summary.promoDiscount)}
                   </span>
                 </div>
               )}
 
-              <div className="border-t border-gray-200 pt-2 mt-2 flex justify-between text-gray-700">
+              <div className="mt-2 flex justify-between border-t border-gray-200 pt-2 text-gray-700">
                 <span>Total Before Tax:</span>
-                <span>${summary.totalBeforeTax.toFixed(2)}</span>
+                <span>{formatPrice(summary.totalBeforeTax)}</span>
               </div>
 
-              <div className="flex justify-between text-gray-700 pb-2 border-b border-gray-200">
+              <div className="flex justify-between border-b border-gray-200 pb-2 text-gray-700">
                 <span>Estimated Tax:</span>
-                <span>${summary.estimatedTax.toFixed(2)}</span>
+                <span>{formatPrice(summary.estimatedTax)}</span>
               </div>
 
-              <div className="flex justify-between text-sm font-bold text-[#1A1A1A] pt-1">
+              <div className="flex justify-between pt-1 text-sm font-bold text-[#1A1A1A]">
                 <span>Order Total:</span>
-                <span>${summary.orderTotal.toFixed(2)}</span>
+                <span>{formatPrice(summary.orderTotal)}</span>
               </div>
             </div>
           </div>
 
-          {/* 2. PROMO CODE SECTION */}
-          <div className="bg-secondary rounded-lg border border-gray-200 p-5">
+          {/* PROMO CODE */}
+          <div className="rounded-lg border border-gray-200 bg-secondary p-5">
             <div className="flex gap-2">
               <input
                 type="text"
                 value={promoInput}
                 onChange={(e) => setPromoInput(e.target.value)}
                 placeholder="Add a Promo Code"
-                className="flex-1 h-9 px-3 text-xs bg-white border border-gray-300 rounded focus:outline-none focus:border-primary"
+                className="h-9 flex-1 rounded border border-gray-300 bg-white px-3 text-xs focus:border-primary focus:outline-none"
               />
+
               <button
                 type="button"
                 onClick={() => handleApplyPromo(promoInput)}
-                className="px-4 h-9 text-xs font-semibold border border-primary text-primary bg-white rounded hover:bg-primary hover:text-white transition cursor-pointer"
+                className="h-9 cursor-pointer rounded border border-primary bg-white px-4 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
               >
                 Apply
               </button>
             </div>
-            {promoError && <p className="text-[11px] text-red-500 mt-1.5">{promoError}</p>}
 
-            <div className="mt-4 pt-3 border-t border-gray-200">
-              <p className="text-xs font-bold text-[#1A1A1A] mb-2">Available Promo Codes</p>
+            {promoError && (
+              <p className="mt-1.5 text-[11px] text-gray-600">
+                {promoError}
+              </p>
+            )}
+
+            <div className="mt-4 border-t border-gray-200 pt-3">
+              <p className="mb-2 text-xs font-bold text-[#1A1A1A]">
+                Available Promo Codes
+              </p>
+
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] text-gray-600 leading-snug">
+                <p className="text-[11px] leading-snug text-gray-600">
                   Save 20% on your first order with code{" "}
                   <span className="font-semibold">SAVE20</span>
                 </p>
+
                 <BoldButton
-                  text={appliedPromo?.code === "SAVE20" ? "Applied" : "Apply"}
+                  text={
+                    appliedPromo?.code === "SAVE20"
+                      ? "Applied"
+                      : "Apply"
+                  }
                   onClick={() => handleApplyPromo("SAVE20")}
                   className="!px-4 !py-1.5 !text-xs"
                 />
@@ -934,36 +1314,43 @@ export default function CheckoutInternalContent({
             </div>
           </div>
 
-          {/* 3. SHOP WITH CONFIDENCE SECTION */}
-          <div className="bg-secondary rounded-lg border border-gray-200 p-5">
-            <div className="flex items-start gap-2.5 mb-3">
-              <div className="w-6 h-6 rounded-full bg-white border border-primary/30 flex items-center justify-center text-primary text-xs shrink-0 mt-0.5">
+          {/* SHOP WITH CONFIDENCE */}
+          <div className="rounded-lg border border-gray-200 bg-secondary p-5">
+            <div className="mb-3 flex items-start gap-2.5">
+              <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-white text-xs text-primary">
                 ★
               </div>
+
               <div>
-                <h4 className="text-xs font-bold text-[#1A1A1A]">Shop with Confidence</h4>
+                <h4 className="text-xs font-bold text-[#1A1A1A]">
+                  Shop with Confidence
+                </h4>
+
                 <p className="text-[11px] text-gray-500">
-                  We&apos;ve got you covered every step of the way!
+                  We've got you covered every step of the way!
                 </p>
               </div>
             </div>
 
-            <ul className="space-y-2 text-[11px] text-gray-700 pl-1">
+            <ul className="space-y-2 pl-1 text-[11px] text-gray-700">
               <li className="flex items-center gap-2">
-                <span className="text-emerald-600 font-bold">✓</span>
-                <span>100% Unconditional Satisfaction</span>
+                <span className="font-bold text-emerald-600">✓</span>
+                100% Unconditional Satisfaction
               </li>
+
               <li className="flex items-center gap-2">
-                <span className="text-emerald-600 font-bold">✓</span>
-                <span>Free 365-Day Returns</span>
+                <span className="font-bold text-emerald-600">✓</span>
+                Free 365-Day Returns
               </li>
+
               <li className="flex items-center gap-2">
-                <span className="text-emerald-600 font-bold">✓</span>
-                <span>Secured Transactions</span>
+                <span className="font-bold text-emerald-600">✓</span>
+                Secured Transactions
               </li>
+
               <li className="flex items-center gap-2">
-                <span className="text-emerald-600 font-bold">✓</span>
-                <span>24/7 Customer Support</span>
+                <span className="font-bold text-emerald-600">✓</span>
+                24/7 Customer Support
               </li>
             </ul>
           </div>

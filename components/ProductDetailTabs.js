@@ -50,7 +50,10 @@ export default function ProductDetailTabs({
   const [active, setActive] = useState("description");
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [removedProductIds, setRemovedProductIds] = useState([]);
+
+  // Favourite products
+  const [favouriteProducts, setFavouriteProducts] = useState([]);
+
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [showDrawer, setShowDrawer] = useState(false);
 
@@ -114,6 +117,52 @@ export default function ProductDetailTabs({
     return () => controller.abort();
   }, []);
 
+  // Logged-in user ke favourite products fetch karna
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchFavourites = async () => {
+      try {
+        const response = await fetch("/api/favourites", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          setFavouriteProducts([]);
+          return;
+        }
+
+        const formattedFavourites = (result.products || []).map(
+          (item) => ({
+            ...item,
+            id: String(item._id || item.id),
+            _id: String(item._id || item.id),
+            images: Array.isArray(item.images) ? item.images : [],
+            price: Number(item.price || 0),
+            oldPrice: Number(item.oldPrice || 0),
+            rating: Number(item.rating || 0),
+          })
+        );
+
+        setFavouriteProducts(formattedFavourites);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Favourites fetch error:", error);
+          setFavouriteProducts([]);
+        }
+      }
+    };
+
+    fetchFavourites();
+
+    return () => controller.abort();
+  }, []);
+
   // Current product ki MongoDB ID
   const currentProductId = String(
     product?._id || product?.id || ""
@@ -154,22 +203,44 @@ export default function ProductDetailTabs({
       )
     : [];
 
-  // SEEMS: same pet ke products
-  const seemProducts = products.filter(
-    (item) =>
-      item.pet === product?.pet &&
-      item.id !== currentProductId &&
-      !removedProductIds.includes(item.id)
-  );
-
   // LIKE: current product ke ilawa products
   const likeProducts = products.filter(
     (item) => item.id !== currentProductId
   );
 
-  // Product remove karna
-  const handleRemoveProduct = (id) => {
-    setRemovedProductIds((prev) => [...prev, String(id)]);
+  // Favourite se product remove karna
+  const handleRemoveFavourite = async (productId) => {
+    if (!productId) return;
+
+    try {
+      const response = await fetch("/api/favourites", {
+        method: "DELETE",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          productId: String(productId),
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Favourite remove nahi ho saka."
+        );
+      }
+
+      setFavouriteProducts((previous) =>
+        previous.filter(
+          (item) => String(item._id || item.id) !== String(productId)
+        )
+      );
+    } catch (error) {
+      console.error("Remove favourite error:", error);
+      alert("Unable to remove favourite. Please try again.");
+    }
   };
 
   // Add to Cart
@@ -527,48 +598,54 @@ export default function ProductDetailTabs({
         </div>
       </div>
 
-      {/* ===== SEEMS SECTION ===== */}
+      {/* ===== SEEMS SECTION: FAVOURITES ===== */}
 
-      <div className="w-full min-w-0">
-        <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
-          <Heading
-            headingImage={Seems}
-            leftImage={leftarrow}
-            rightImage={rightarrow}
-            scrollRef={seemRef}
-          />
-        </div>
+      {favouriteProducts.length > 0 && (
+        <div className="w-full min-w-0">
+          <div className="w-full min-w-0 px-3 sm:px-6 md:px-10 lg:px-16 xl:px-24">
+            <Heading
+              headingImage={Seems}
+              leftImage={leftarrow}
+              rightImage={rightarrow}
+              scrollRef={seemRef}
+            />
+          </div>
 
-        <div className="my-6 w-full min-w-0 px-3 sm:my-8 sm:px-6 md:px-10 lg:px-16 xl:px-24">
-          <div className="w-full min-w-0 max-w-full overflow-hidden rounded-md bg-primary p-2 sm:p-3 md:p-4">
-            <div ref={seemRef} className={sliderClass}>
-              {seemProducts.map((item) => (
-                <div key={item.id} className={cardWrapperClass}>
-                  <div className="w-[220px] max-w-full">
-                    <Cart
-                      id={item.id}
-                      name={item.name}
-                      brand={item.brand}
-                      price={item.price}
-                      oldPrice={item.oldPrice}
-                      rating={item.rating}
-                      category={item.badge}
-                      showCross={true}
-                      onRemove={handleRemoveProduct}
-                      image={item.images?.[0]}
-                      onAddToCart={() => handleAddToCart(item)}
-                    />
+          <div className="my-6 w-full min-w-0 px-3 sm:my-8 sm:px-6 md:px-10 lg:px-16 xl:px-24">
+            <div className="w-full min-w-0 max-w-full overflow-hidden rounded-md bg-primary p-2 sm:p-3 md:p-4">
+              <div ref={seemRef} className={sliderClass}>
+                {favouriteProducts.map((item) => (
+                  <div key={item.id} className={cardWrapperClass}>
+                    <div className="w-[220px] max-w-full">
+                      <Cart
+                        id={item.id}
+                        name={item.name}
+                        brand={item.brand}
+                        price={item.price}
+                        oldPrice={item.oldPrice}
+                        rating={item.rating}
+                        category={item.badge}
+                        showCross={true}
+                        onRemove={handleRemoveFavourite}
+                        image={item.images?.[0]}
+                        onAddToCart={() => handleAddToCart(item)}
+                      />
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* ===== QUESTIONS ===== */}
 
-      <Questions brand={currentBrand || null} />
+      <Questions
+        contextType="product"
+        contextId={currentProductId}
+        brand={currentBrand || null}
+      />
 
       {/* ===== ADD TO CART DRAWER ===== */}
 

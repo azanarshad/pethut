@@ -10,6 +10,7 @@ import Footer from "@/components/Footer";
 import Cart from "@/components/Cart";
 import Scart from "@/components/Scart";
 import AddedToCartDrawer from "@/components/AddedToCartDrawer";
+import { useSearchParams } from "next/navigation";
 
 import LogoPaw from "@/assets/LogoPaw.png";
 import FoodImg from "@/assets/Food.png";
@@ -82,7 +83,9 @@ const PET_TYPE_OPTIONS = [
 ];
 
 const normalizePetType = (pet) => {
-  const value = String(pet ?? "").trim().toLowerCase();
+  const value = String(pet ?? "")
+    .trim()
+    .toLowerCase();
 
   if (["dog", "dogs", "canine"].includes(value)) return "Dog";
   if (["cat", "cats", "feline"].includes(value)) return "Cat";
@@ -108,13 +111,9 @@ const normalizePetType = (pet) => {
   if (["reptile", "reptiles"].includes(value)) return "Reptile";
 
   if (
-    [
-      "livestock",
-      "horse",
-      "horses",
-      "farm animal",
-      "farm animals",
-    ].includes(value)
+    ["livestock", "horse", "horses", "farm animal", "farm animals"].includes(
+      value,
+    )
   ) {
     return value === "horse" || value === "horses" ? "Horse" : "Livestock";
   }
@@ -324,9 +323,7 @@ function SidebarFilterSection({ title, children, defaultOpen = true }) {
         className="flex w-full items-center justify-between text-left text-xs font-bold text-gray-800 cursor-pointer"
       >
         <span>{title}</span>
-        <span className="text-[11px] text-gray-400">
-          {open ? "−" : "+"}
-        </span>
+        <span className="text-[11px] text-gray-400">{open ? "−" : "+"}</span>
       </button>
 
       {open && <div className="mt-2.5 space-y-2">{children}</div>}
@@ -381,6 +378,13 @@ function ShopContent({
 
   const categorySliderRef = useRef(null);
   const brandSliderRef = useRef(null);
+
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const query = searchParams.get("q") || "";
+    setSearchTerm(query);
+  }, [searchParams]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -501,7 +505,10 @@ function ShopContent({
   }, [products]);
 
   const allBrandNames = useMemo(
-    () => Array.from(new Set(normalizedProducts.map((p) => p.brand).filter(Boolean))),
+    () =>
+      Array.from(
+        new Set(normalizedProducts.map((p) => p.brand).filter(Boolean)),
+      ),
     [normalizedProducts],
   );
 
@@ -586,9 +593,7 @@ function ShopContent({
         normalizePetType(petName).toLowerCase(),
       );
 
-      result = result.filter((p) =>
-        lowered.includes(p.petType.toLowerCase()),
-      );
+      result = result.filter((p) => lowered.includes(p.petType.toLowerCase()));
     }
 
     if (selectedCategories.length) {
@@ -598,9 +603,7 @@ function ShopContent({
     }
 
     if (selectedLifestages.length) {
-      result = result.filter((p) =>
-        selectedLifestages.includes(p.lifestage),
-      );
+      result = result.filter((p) => selectedLifestages.includes(p.lifestage));
     }
 
     if (selectedFlavours.length) {
@@ -717,9 +720,7 @@ function ShopContent({
     ? allBrandNames
     : allBrandNames.slice(0, 6);
 
-  const visibleSizes = showAllSizes
-    ? allSizeNames
-    : allSizeNames.slice(0, 6);
+  const visibleSizes = showAllSizes ? allSizeNames : allSizeNames.slice(0, 6);
 
   const filterSidebarContent = (
     <div className="space-y-2 text-xs">
@@ -1077,11 +1078,7 @@ function ShopContent({
                 className="absolute right-0 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white shadow-md p-2"
                 aria-label="Next categories"
               >
-                <img
-                  src={left.src}
-                  alt="Next"
-                  className="h-5 w-5 rotate-180"
-                />
+                <img src={left.src} alt="Next" className="h-5 w-5 rotate-180" />
               </button>
             </div>
           </section>
@@ -1114,11 +1111,7 @@ function ShopContent({
                 className="absolute right-0 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white shadow-md p-2"
                 aria-label="Next brands"
               >
-                <img
-                  src={left.src}
-                  alt="Next"
-                  className="h-5 w-5 rotate-180"
-                />
+                <img src={left.src} alt="Next" className="h-5 w-5 rotate-180" />
               </button>
             </div>
           </section>

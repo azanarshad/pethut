@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -73,7 +72,6 @@ export default function AccountPage() {
   const fileInputRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState("profile");
-
   const [profileImage, setProfileImage] = useState("");
 
   const [formData, setFormData] = useState({
@@ -90,8 +88,8 @@ export default function AccountPage() {
   const [reviews, setReviews] = useState([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
 
-  const [wishlist, setWishlist] = useState([]);
-  const [wishlistLoading, setWishlistLoading] = useState(false);
+  const [favourites, setFavourites] = useState([]);
+  const [favouritesLoading, setFavouritesLoading] = useState(false);
   const [removingProduct, setRemovingProduct] = useState("");
 
   const [passwordData, setPasswordData] = useState({
@@ -118,7 +116,7 @@ export default function AccountPage() {
     { id: "profile", label: "My Profile", icon: UserRound },
     { id: "orders", label: "My Orders", icon: Package, href: "/my-orders" },
     { id: "reviews", label: "My Reviews", icon: Star },
-    { id: "wishlist", label: "My Wishlist", icon: Heart },
+    { id: "wishlist", label: "My Favourites", icon: Heart },
     { id: "password", label: "Change Password", icon: LockKeyhole },
   ];
 
@@ -160,7 +158,7 @@ export default function AccountPage() {
     fetchProfile();
   }, []);
 
-  // Load reviews when Reviews tab opens
+  // Load reviews
   useEffect(() => {
     if (activeTab !== "reviews") return;
 
@@ -190,34 +188,34 @@ export default function AccountPage() {
     fetchReviews();
   }, [activeTab]);
 
-  // Load wishlist when Wishlist tab opens
+  // Load favourites
   useEffect(() => {
     if (activeTab !== "wishlist") return;
 
-    const fetchWishlist = async () => {
-      setWishlistLoading(true);
+    const fetchFavourites = async () => {
+      setFavouritesLoading(true);
       clearMessages();
 
       try {
-        const response = await fetch("/api/wishlist", {
+        const response = await fetch("/api/favourites", {
           cache: "no-store",
         });
 
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(data.message || "Unable to load wishlist.");
+          throw new Error(data.message || "Unable to load favourites.");
         }
 
-        setWishlist(data.products || []);
+        setFavourites(data.products || []);
       } catch (err) {
         setError(err.message);
       } finally {
-        setWishlistLoading(false);
+        setFavouritesLoading(false);
       }
     };
 
-    fetchWishlist();
+    fetchFavourites();
   }, [activeTab]);
 
   // Profile input changes
@@ -318,13 +316,13 @@ export default function AccountPage() {
     }
   };
 
-  // Remove wishlist product
-  const handleRemoveWishlist = async (productId) => {
+  // Remove favourite
+  const handleRemoveFavourite = async (productId) => {
     setRemovingProduct(productId);
     clearMessages();
 
     try {
-      const response = await fetch("/api/wishlist", {
+      const response = await fetch("/api/favourites", {
         method: "DELETE",
         headers: {
           "Content-Type": "application/json",
@@ -335,11 +333,11 @@ export default function AccountPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Unable to remove product.");
+        throw new Error(data.message || "Unable to remove favourite.");
       }
 
-      setWishlist(data.products || []);
-      setMessage("Product removed from your wishlist.");
+      setFavourites(data.products || []);
+      setMessage("Product removed from your favourites.");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -582,7 +580,7 @@ export default function AccountPage() {
             </h1>
 
             <p className="mt-2 text-sm text-gray-500">
-              Manage your personal information, reviews and wishlist.
+              Manage your personal information, reviews and favourites.
             </p>
           </div>
 
@@ -922,16 +920,16 @@ export default function AccountPage() {
                 </div>
               )}
 
-              {/* WISHLIST */}
+              {/* FAVOURITES */}
               {activeTab === "wishlist" && (
                 <div className="rounded-2xl border border-gray-100 bg-secondary p-5 shadow-sm sm:p-8">
                   <div className="mb-7 flex items-center justify-between">
                     <div>
                       <h2 className="text-xl font-bold text-gray-900">
-                        My Wishlist
+                        My Favourites
                       </h2>
                       <p className="mt-1 text-sm text-gray-500">
-                        Products you have saved for later.
+                        All the products you have added to your favourites.
                       </p>
                     </div>
 
@@ -940,25 +938,27 @@ export default function AccountPage() {
 
                   <Message message={message} error={error} />
 
-                  {wishlistLoading ? (
+                  {favouritesLoading ? (
                     <div className="flex min-h-48 items-center justify-center">
                       <LoaderCircle
                         className="animate-spin text-primary"
                         size={30}
                       />
                     </div>
-                  ) : wishlist.length === 0 ? (
+                  ) : favourites.length === 0 ? (
                     <div className="flex min-h-64 flex-col items-center justify-center text-center">
                       <Heart size={42} className="mb-4 text-primary" />
+
                       <h3 className="font-semibold text-gray-900">
-                        Your wishlist is empty
+                        You haven't added any favourites yet
                       </h3>
+
                       <p className="mt-2 max-w-sm text-sm text-gray-500">
-                        Products you add to your wishlist will appear here.
+                        Products you add to your favourites will appear here.
                       </p>
 
                       <Link
-                        href="/products"
+                        href="/shop"
                         className="mt-5 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white"
                       >
                         Explore Products
@@ -966,7 +966,7 @@ export default function AccountPage() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {wishlist.map((product) => (
+                      {favourites.map((product) => (
                         <div
                           key={product._id}
                           className="flex flex-col gap-4 rounded-xl border border-gray-100 bg-white p-4 sm:flex-row sm:items-center"
@@ -1005,7 +1005,7 @@ export default function AccountPage() {
                             <button
                               type="button"
                               onClick={() =>
-                                handleRemoveWishlist(product._id)
+                                handleRemoveFavourite(product._id)
                               }
                               disabled={removingProduct === product._id}
                               className="flex items-center gap-2 rounded-lg border border-red-100 px-3 py-2 text-xs font-semibold text-red-500 transition hover:bg-red-50 disabled:opacity-50"
