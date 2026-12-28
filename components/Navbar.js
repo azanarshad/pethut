@@ -22,6 +22,7 @@ import NavbarCartDrawer from "./NavbarCartDrawer";
 import Choose from "./Choose";
 
 import { brandsData } from "@/app/brands/brandsData";
+import AddedToCartDrawer from "./AddedToCartDrawer";
 
 export default function Navbar() {
   const router = useRouter();
@@ -736,7 +737,7 @@ export default function Navbar() {
 
       {/* Navbar Cart Drawer */}
       {cartOpen && (
-        <NavbarCartDrawer
+        <AddedToCartDrawer
           items={safeCartItems}
           onClose={() => setCartOpen(false)}
           onCartChange={handleCartChange}

@@ -52,7 +52,7 @@ const TagIcon = () => (
   </svg>
 );
 
-/* Recommendation row */
+/* Recommendation row - horizontal slider unchanged */
 function Row({ title, items, onPickProduct, disabled }) {
   const ref = useRef(null);
   const [canLeft, setCanLeft] = useState(false);
@@ -63,9 +63,7 @@ function Row({ title, items, onPickProduct, disabled }) {
     if (!el) return;
 
     setCanLeft(el.scrollLeft > 5);
-    setCanRight(
-      el.scrollLeft + el.clientWidth < el.scrollWidth - 5
-    );
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 5);
   };
 
   useEffect(() => {
@@ -184,9 +182,9 @@ export default function AddedToCartDrawer({
 
   const [cartLoading, setCartLoading] = useState(true);
   const [addingProduct, setAddingProduct] = useState(false);
+  const [updatingItem, setUpdatingItem] = useState(null);
   const [cartError, setCartError] = useState("");
 
-  // Prevent adding the main product more than once.
   const mainProductAddedRef = useRef(false);
 
   /* API helper */
@@ -213,6 +211,22 @@ export default function AddedToCartDrawer({
     return result;
   };
 
+  /* Keep cart synchronized */
+  const syncCart = (updatedItems) => {
+    const safeItems = Array.isArray(updatedItems) ? updatedItems : [];
+
+    setCartItems(safeItems);
+    onCartUpdate?.(safeItems);
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("pethut-cart-updated", {
+          detail: safeItems,
+        })
+      );
+    }
+  };
+
   /* Load cart and add main product */
   useEffect(() => {
     let cancelled = false;
@@ -222,23 +236,19 @@ export default function AddedToCartDrawer({
       setCartError("");
 
       try {
-        // First load the existing MongoDB cart.
         const result = await cartRequest("/api/cart");
 
         if (cancelled) return;
 
         setCartItems(result.cart || []);
 
-        // Prepare featured product.
         const id = String(product?.id ?? product?._id ?? "");
 
         const featured = {
           ...product,
           id,
           name: product?.name ?? "Product",
-          image: toSrc(
-            image ?? product?.image ?? product?.images?.[0]
-          ),
+          image: toSrc(image ?? product?.image ?? product?.images?.[0]),
           plan,
         };
 
@@ -246,7 +256,6 @@ export default function AddedToCartDrawer({
         setHasAddedFromDrawer(initialDealsMode);
         setShowAllDeals(false);
 
-        // Add the selected product only once.
         if (!mainProductAddedRef.current && id) {
           mainProductAddedRef.current = true;
           setAddingProduct(true);
@@ -266,7 +275,7 @@ export default function AddedToCartDrawer({
 
             if (cancelled) return;
 
-            setCartItems(addResult.cart || []);
+            syncCart(addResult.cart || []);
           } finally {
             if (!cancelled) {
               setAddingProduct(false);
@@ -301,7 +310,7 @@ export default function AddedToCartDrawer({
     initialDealsMode,
   ]);
 
-  /* Listen for cart updates from other components */
+  /* Listen for cart updates */
   useEffect(() => {
     const handleCartUpdated = (event) => {
       if (Array.isArray(event.detail)) {
@@ -309,20 +318,14 @@ export default function AddedToCartDrawer({
       }
     };
 
-    window.addEventListener(
-      "pethut-cart-updated",
-      handleCartUpdated
-    );
+    window.addEventListener("pethut-cart-updated", handleCartUpdated);
 
     return () => {
-      window.removeEventListener(
-        "pethut-cart-updated",
-        handleCartUpdated
-      );
+      window.removeEventListener("pethut-cart-updated", handleCartUpdated);
     };
   }, []);
 
-  /* Load recommendations from MongoDB */
+  /* Load recommendations */
   useEffect(() => {
     const controller = new AbortController();
 
@@ -335,9 +338,7 @@ export default function AddedToCartDrawer({
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-          throw new Error(
-            result.message || "Products could not load."
-          );
+          throw new Error(result.message || "Products could not load.");
         }
 
         const formattedProducts = (result.products || [])
@@ -354,18 +355,13 @@ export default function AddedToCartDrawer({
             reviews: Number(item.reviews || 0),
             hutPass: item.hutPass || {},
             buyOnce: item.buyOnce || {},
-            offers: Array.isArray(item.offers)
-              ? item.offers
-              : [],
+            offers: Array.isArray(item.offers) ? item.offers : [],
           }));
 
         setProducts(formattedProducts);
       } catch (error) {
         if (error.name !== "AbortError") {
-          console.error(
-            "AddedToCartDrawer products fetch error:",
-            error
-          );
+          console.error("AddedToCartDrawer products fetch error:", error);
         }
       }
     };
@@ -392,22 +388,18 @@ export default function AddedToCartDrawer({
     };
   }, [onClose]);
 
-  /* Notify parent when shared cart changes */
+  /* Notify parent when cart changes */
   useEffect(() => {
     onCartUpdate?.(cartItems);
   }, [cartItems, onCartUpdate]);
 
-  /* Add recommendation to MongoDB cart */
+  /* Add recommendation to cart */
   const handlePickProduct = async (picked) => {
     if (!picked || addingProduct) return;
 
     const pickedId = String(picked.id || picked._id || "");
 
     if (!pickedId) return;
-
-    const pickedImage = toSrc(
-      picked.image ?? picked.images?.[0]
-    );
 
     setAddingProduct(true);
     setCartError("");
@@ -418,19 +410,19 @@ export default function AddedToCartDrawer({
         body: JSON.stringify({
           productId: pickedId,
           size: picked.defaultSize ?? picked.sizes?.[0] ?? "",
-          flavour:
-            picked.defaultFlavour ?? picked.flavours?.[0] ?? "",
+          flavour: picked.defaultFlavour ?? picked.flavours?.[0] ?? "",
           plan: "once",
           hutPassChoice: "",
           qty: 1,
         }),
       });
 
-      setCartItems(result.cart || []);
+      // All added products are displayed in the same vertical cart list.
+      syncCart(result.cart || []);
 
       setFeaturedItem({
         ...picked,
-        image: pickedImage,
+        image: toSrc(picked.image ?? picked.images?.[0]),
         plan: "once",
       });
 
@@ -443,7 +435,69 @@ export default function AddedToCartDrawer({
     }
   };
 
-  /* Shared cart calculations */
+  /* Change quantity */
+  const changeQuantity = async (item, amount) => {
+    if (!item?.cartItemId) {
+      setCartError("Unable to identify this cart item. Please refresh.");
+      return;
+    }
+
+    const currentQuantity = Number(item.qty || 1);
+    const newQuantity = Math.max(1, Math.min(99, currentQuantity + amount));
+
+    if (newQuantity === currentQuantity) return;
+
+    try {
+      setUpdatingItem(item.cartItemId);
+      setCartError("");
+
+      const result = await cartRequest(
+        `/api/cart/${item.cartItemId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            qty: newQuantity,
+          }),
+        }
+      );
+
+      syncCart(result.cart || []);
+    } catch (error) {
+      console.error("Cart quantity update error:", error);
+      setCartError(error.message || "Unable to update quantity.");
+    } finally {
+      setUpdatingItem(null);
+    }
+  };
+
+  /* Remove product */
+  const removeItem = async (item) => {
+    if (!item?.cartItemId) {
+      setCartError("Unable to identify this cart item. Please refresh.");
+      return;
+    }
+
+    try {
+      setUpdatingItem(item.cartItemId);
+      setCartError("");
+
+      const result = await cartRequest(
+        `/api/cart/${item.cartItemId}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      syncCart(result.cart || []);
+    } catch (error) {
+      console.error("Remove cart item error:", error);
+      setCartError(error.message || "Unable to remove product.");
+    } finally {
+      setUpdatingItem(null);
+    }
+  };
+
+  /* Cart calculations */
   const totalItemsCount = useMemo(
     () =>
       cartItems.reduce(
@@ -495,13 +549,18 @@ export default function AddedToCartDrawer({
     !hasAddedFromDrawer &&
     (plan === "hutpass" || Boolean(featuredItem?.hutPass));
 
+  // Exclude products that are already in the cart from recommendations.
   const pool = useMemo(() => {
-    const list = Array.isArray(products) ? products : [];
-
-    return list.filter(
-      (p) => String(p.id) !== String(featuredItem?.id)
+    const cartIds = new Set(
+      cartItems.map((item) =>
+        String(item.productId ?? item.product?._id ?? item.id ?? "")
+      )
     );
-  }, [products, featuredItem?.id]);
+
+    return (Array.isArray(products) ? products : []).filter(
+      (p) => !cartIds.has(String(p.id))
+    );
+  }, [products, cartItems]);
 
   const firstRowItems = pool.slice(0, 15);
   const secondRowItems = [...pool].reverse().slice(0, 15);
@@ -546,66 +605,184 @@ export default function AddedToCartDrawer({
             </button>
           </div>
 
-          {/* Cart errors */}
+          {/* Errors */}
           {cartError && (
             <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
               {cartError}
             </div>
           )}
 
-          {/* Featured Product */}
-          <div className="mt-3 flex items-start gap-3.5 sm:gap-4">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#FDF5E8] p-2 sm:h-24 sm:w-24">
-              {featuredItem?.image ? (
-                <img
-                  src={featuredItem.image}
-                  alt={featuredItem?.name ?? "Product"}
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <div className="h-full w-full rounded-lg bg-[#F7E8D0]" />
-              )}
+          {/* HutPass information */}
+          {showHutPassBox && (
+            <div className="mt-3 rounded-xl border border-primary/60 bg-white px-3.5 py-2.5 text-[11px] leading-relaxed text-gray-600 sm:px-4 sm:py-3 sm:text-xs">
+              <span className="font-bold text-gray-900">
+                {featuredItem?.hutPass?.saveText ?? "Saving 35% (up to £40)"}
+              </span>{" "}
+              on your first Hut Pass order. Choose delivery frequency at checkout.
+            </div>
+          )}
+
+          {/* CART PRODUCTS */}
+          <div className="mt-3 border-t border-gray-100 pt-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="text-sm font-bold text-gray-900">
+                Your Cart
+              </h4>
+
+              <span className="text-xs text-gray-500">
+                {totalItemsCount}{" "}
+                {totalItemsCount === 1 ? "item" : "items"}
+              </span>
             </div>
 
-            <div className="min-w-0 flex-1 space-y-2">
-              <p className="text-xs font-bold leading-snug text-gray-900 sm:text-[13.5px]">
-                {featuredItem?.name ?? "Product"}
-              </p>
-
-              <div className="space-y-1.5">
-                {offers.map((o, i) => (
-                  <div
-                    key={i}
-                    className="flex items-start gap-2 text-[11px] leading-snug text-gray-500"
-                  >
-                    <TagIcon />
-                    <span>{o.text}</span>
-                  </div>
-                ))}
+            {cartLoading && cartItems.length === 0 ? (
+              <div className="py-6 text-center">
+                <p className="text-sm text-gray-500">
+                  Loading your cart...
+                </p>
               </div>
-            </div>
+            ) : cartItems.length === 0 ? (
+              <div className="rounded-xl bg-gray-50 px-4 py-6 text-center">
+                <p className="text-sm font-semibold text-gray-700">
+                  Your cart is empty
+                </p>
+                <p className="mt-1 text-xs text-gray-500">
+                  Add a product to see it here.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {cartItems.map((item, index) => {
+                  const itemKey =
+                    item.cartItemId ||
+                    item.cartKey ||
+                    item.id ||
+                    index;
+
+                  const quantity = Number(item.qty || 1);
+                  const itemTotal = getItemPrice(item) * quantity;
+                  const isUpdating = updatingItem === item.cartItemId;
+
+                  return (
+                    <div
+                      key={itemKey}
+                      className="flex gap-3 border-b border-gray-100 pb-4"
+                    >
+                      {/* Product Image */}
+                      <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-fifth p-2">
+                        {item.image ? (
+                          <img
+                            src={toSrc(item.image)}
+                            alt={item.name || "Product"}
+                            className="h-full w-full object-contain"
+                          />
+                        ) : (
+                          <span className="text-xs text-gray-400">
+                            No image
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Product Details */}
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] text-gray-500">
+                              {item.brand}
+                            </p>
+
+                            <h3 className="mt-1 line-clamp-2 text-sm font-bold leading-snug text-gray-900">
+                              {item.name}
+                            </h3>
+
+                            {item.size && (
+                              <p className="mt-1 text-xs text-gray-500">
+                                Size: {item.size}
+                              </p>
+                            )}
+
+                            {item.flavour && (
+                              <p className="text-xs text-gray-500">
+                                Flavour: {item.flavour}
+                              </p>
+                            )}
+
+                            {item.plan && (
+                              <p className="text-xs text-gray-500">
+                                Plan:{" "}
+                                {item.plan === "once" ? "Buy Once" : "HutPass"}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Remove Product */}
+                          <button
+                            type="button"
+                            onClick={() => removeItem(item)}
+                            disabled={isUpdating}
+                            aria-label={`Remove ${item.name || "product"}`}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xl leading-none text-gray-400 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-40"
+                          >
+                            ×
+                          </button>
+                        </div>
+
+                        {/* Quantity and Price */}
+                        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                          <div className="flex items-center gap-3 rounded-full border border-gray-200 px-2 py-1">
+                            <button
+                              type="button"
+                              onClick={() => changeQuantity(item, -1)}
+                              disabled={isUpdating || quantity <= 1}
+                              aria-label="Decrease quantity"
+                              className="px-1 text-sm font-semibold text-gray-600 disabled:opacity-40"
+                            >
+                              −
+                            </button>
+
+                            <span className="min-w-4 text-center text-xs font-semibold">
+                              {quantity}
+                            </span>
+
+                            <button
+                              type="button"
+                              onClick={() => changeQuantity(item, 1)}
+                              disabled={isUpdating || quantity >= 99}
+                              aria-label="Increase quantity"
+                              className="px-1 text-sm font-semibold text-gray-600 disabled:opacity-40"
+                            >
+                              +
+                            </button>
+                          </div>
+
+                          <span className="text-sm font-bold text-gray-900">
+                            {fmt(itemTotal)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {cartLoading && (
-            <p className="mt-3 text-center text-xs text-gray-500">
-              Loading your cart...
-            </p>
-          )}
+          {/* Offer information */}
+          <div className="mt-4 space-y-2">
+            {offers.map((o, i) => (
+              <div
+                key={i}
+                className="flex items-start gap-2 text-[11px] leading-snug text-gray-500"
+              >
+                <TagIcon />
+                <span>{o.text}</span>
+              </div>
+            ))}
+          </div>
 
           {/* Initial mode */}
           {!hasAddedFromDrawer ? (
             <>
-              {showHutPassBox && (
-                <div className="mt-4 rounded-xl border border-primary/60 bg-white px-3.5 py-2.5 text-[11px] leading-relaxed text-gray-600 sm:px-4 sm:py-3 sm:text-xs">
-                  <span className="font-bold text-gray-900">
-                    {featuredItem?.hutPass?.saveText ??
-                      "Saving 35% (up to £40)"}
-                  </span>{" "}
-                  on your first Hut Pass order. Choose delivery
-                  frequency at checkout.
-                </div>
-              )}
-
               {/* Free shipping */}
               <div className="mt-4 border-t border-gray-200 pt-3.5">
                 <div className="flex items-center gap-1.5 text-xs text-gray-600 sm:text-[13px]">
