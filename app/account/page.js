@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -22,6 +23,8 @@ import {
   KeyRound,
   RefreshCw,
   ArrowLeft,
+  CalendarDays,
+  CheckCircle2,
 } from "lucide-react";
 
 import Navbar from "../../components/Navbar";
@@ -68,6 +71,15 @@ function ProductImage({ src, name }) {
   );
 }
 
+function formatOrderDate(date) {
+  if (!date) return "";
+
+  return new Date(date).toLocaleString("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 export default function AccountPage() {
   const fileInputRef = useRef(null);
 
@@ -92,6 +104,11 @@ export default function AccountPage() {
   const [favouritesLoading, setFavouritesLoading] = useState(false);
   const [removingProduct, setRemovingProduct] = useState("");
 
+  // Orders
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState("");
+
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
     newPassword: "",
@@ -114,7 +131,7 @@ export default function AccountPage() {
 
   const menuItems = [
     { id: "profile", label: "My Profile", icon: UserRound },
-    { id: "orders", label: "My Orders", icon: Package, href: "/my-orders" },
+    { id: "orders", label: "My Orders", icon: Package },
     { id: "reviews", label: "My Reviews", icon: Star },
     { id: "wishlist", label: "My Favourites", icon: Heart },
     { id: "password", label: "Change Password", icon: LockKeyhole },
@@ -162,6 +179,8 @@ export default function AccountPage() {
   useEffect(() => {
     if (activeTab !== "reviews") return;
 
+    let isActive = true;
+
     const fetchReviews = async () => {
       setReviewsLoading(true);
       clearMessages();
@@ -177,20 +196,28 @@ export default function AccountPage() {
           throw new Error(data.message || "Unable to load reviews.");
         }
 
-        setReviews(data.reviews || []);
+        if (isActive) {
+          setReviews(data.reviews || []);
+        }
       } catch (err) {
-        setError(err.message);
+        if (isActive) setError(err.message);
       } finally {
-        setReviewsLoading(false);
+        if (isActive) setReviewsLoading(false);
       }
     };
 
     fetchReviews();
+
+    return () => {
+      isActive = false;
+    };
   }, [activeTab]);
 
   // Load favourites
   useEffect(() => {
     if (activeTab !== "wishlist") return;
+
+    let isActive = true;
 
     const fetchFavourites = async () => {
       setFavouritesLoading(true);
@@ -207,16 +234,106 @@ export default function AccountPage() {
           throw new Error(data.message || "Unable to load favourites.");
         }
 
-        setFavourites(data.products || []);
+        if (isActive) {
+          setFavourites(data.products || []);
+        }
       } catch (err) {
-        setError(err.message);
+        if (isActive) setError(err.message);
       } finally {
-        setFavouritesLoading(false);
+        if (isActive) setFavouritesLoading(false);
       }
     };
 
     fetchFavourites();
+
+    return () => {
+      isActive = false;
+    };
   }, [activeTab]);
+
+  // Load paid orders and automatically refresh every 5 seconds
+  useEffect(() => {
+    if (activeTab !== "orders") return;
+
+    let isActive = true;
+    let isFetching = false;
+
+    const fetchOrders = async (showLoader = false) => {
+      if (isFetching) return;
+
+      isFetching = true;
+
+      if (showLoader && isActive) {
+        setOrdersLoading(true);
+      }
+
+      try {
+        const response = await fetch("/api/profile/orders", {
+          method: "GET",
+          cache: "no-store",
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load your orders.");
+        }
+
+        if (isActive) {
+          setOrders(data.orders || []);
+          setOrdersError("");
+        }
+      } catch (err) {
+        if (isActive) {
+          setOrdersError(err.message);
+        }
+      } finally {
+        isFetching = false;
+
+        if (isActive && showLoader) {
+          setOrdersLoading(false);
+        }
+      }
+    };
+
+    fetchOrders(true);
+
+    const interval = setInterval(() => {
+      fetchOrders(false);
+    }, 5000);
+
+    return () => {
+      isActive = false;
+      clearInterval(interval);
+    };
+  }, [activeTab]);
+
+  // Manual order refresh
+  const handleRefreshOrders = async () => {
+    if (ordersLoading) return;
+
+    setOrdersLoading(true);
+    setOrdersError("");
+
+    try {
+      const response = await fetch("/api/profile/orders", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to refresh orders.");
+      }
+
+      setOrders(data.orders || []);
+    } catch (err) {
+      setOrdersError(err.message);
+    } finally {
+      setOrdersLoading(false);
+    }
+  };
 
   // Profile input changes
   const handleChange = (e) => {
@@ -580,7 +697,7 @@ export default function AccountPage() {
             </h1>
 
             <p className="mt-2 text-sm text-gray-500">
-              Manage your personal information, reviews and favourites.
+              Manage your personal information, orders, reviews and favourites.
             </p>
           </div>
 
@@ -636,20 +753,6 @@ export default function AccountPage() {
                 {menuItems.map((item) => {
                   const Icon = item.icon;
 
-                  if (item.href) {
-                    return (
-                      <Link
-                        key={item.id}
-                        href={item.href}
-                        className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-gray-700 transition hover:bg-white hover:text-primary"
-                      >
-                        <Icon size={19} />
-                        <span>{item.label}</span>
-                        <ChevronRight size={17} className="ml-auto" />
-                      </Link>
-                    );
-                  }
-
                   return (
                     <button
                       key={item.id}
@@ -682,6 +785,307 @@ export default function AccountPage() {
 
             {/* Main Content */}
             <div className="min-w-0">
+
+              {/* MY ORDERS */}
+              {activeTab === "orders" && (
+                <div className="rounded-2xl border border-gray-100 bg-secondary p-5 shadow-sm sm:p-8">
+                  <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div>
+                      <h2 className="text-xl font-bold text-gray-900">
+                        My Orders
+                      </h2>
+
+                      <p className="mt-1 text-sm text-gray-500">
+                        All your successfully paid orders in one place.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleRefreshOrders}
+                      disabled={ordersLoading}
+                      className="flex w-fit items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:border-primary hover:text-primary disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        size={16}
+                        className={ordersLoading ? "animate-spin" : ""}
+                      />
+                      Refresh Orders
+                    </button>
+                  </div>
+
+                  {ordersError && (
+                    <div className="mb-5 rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-600">
+                      {ordersError}
+                    </div>
+                  )}
+
+                  {ordersLoading && orders.length === 0 ? (
+                    <div className="flex min-h-56 flex-col items-center justify-center">
+                      <LoaderCircle
+                        className="animate-spin text-primary"
+                        size={34}
+                      />
+                      <p className="mt-3 text-sm text-gray-500">
+                        Loading your orders...
+                      </p>
+                    </div>
+                  ) : orders.length === 0 ? (
+                    <div className="flex min-h-64 flex-col items-center justify-center text-center">
+                      <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-white">
+                        <Package size={40} className="text-primary" />
+                      </div>
+
+                      <h3 className="font-semibold text-gray-900">
+                        No paid orders yet
+                      </h3>
+
+                      <p className="mt-2 max-w-sm text-sm leading-6 text-gray-500">
+                        Your successfully paid orders will automatically
+                        appear here once Stripe confirms your payment.
+                      </p>
+
+                      <Link
+                        href="/shop"
+                        className="mt-5 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white transition hover:opacity-90"
+                      >
+                        Explore Products
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="space-y-5">
+                      <div className="flex items-center justify-between text-sm text-gray-500">
+                        <span>
+                          {orders.length}{" "}
+                          {orders.length === 1 ? "Order" : "Orders"}
+                        </span>
+
+                        <span className="flex items-center gap-1.5 text-xs text-green-700">
+                          <span className="h-2 w-2 rounded-full bg-green-500" />
+                          Paid orders only
+                        </span>
+                      </div>
+
+                      {orders.map((order) => (
+                        <div
+                          key={order._id}
+                          className="overflow-hidden rounded-2xl border border-gray-200 bg-white"
+                        >
+                          {/* Order header */}
+                          <div className="flex flex-col justify-between gap-4 border-b border-gray-100 p-4 sm:flex-row sm:items-center sm:px-5">
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium text-gray-500">
+                                Order ID
+                              </p>
+
+                              <p className="mt-1 break-all text-sm font-bold text-gray-900">
+                                #{order._id}
+                              </p>
+
+                              <p className="mt-2 flex items-center gap-1.5 text-xs text-gray-400">
+                                <CalendarDays size={14} />
+                                {formatOrderDate(order.createdAt)}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">
+                                <CheckCircle2 size={14} />
+                                Payment Paid
+                              </span>
+
+                              <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold capitalize text-blue-700">
+                                {order.orderStatus || "pending"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Order products */}
+                          <div className="space-y-4 p-4 sm:p-5">
+                            {(order.items || []).map((item, index) => (
+                              <div
+                                key={`${order._id}-${index}`}
+                                className="flex items-start gap-3 sm:gap-4"
+                              >
+                                <ProductImage
+                                  src={item.image}
+                                  name={item.name}
+                                />
+
+                                <div className="min-w-0 flex-1">
+                                  <h3 className="text-sm font-semibold text-gray-900">
+                                    {item.name}
+                                  </h3>
+
+                                  {item.brand && (
+                                    <p className="mt-1 text-xs text-gray-500">
+                                      {item.brand}
+                                    </p>
+                                  )}
+
+                                  {(item.size || item.flavour) && (
+                                    <p className="mt-1 text-xs text-gray-500">
+                                      {[item.size, item.flavour]
+                                        .filter(Boolean)
+                                        .join(" • ")}
+                                    </p>
+                                  )}
+
+                                  <p className="mt-2 text-xs text-gray-500">
+                                    Quantity: {item.qty}
+                                  </p>
+
+                                  {item.plan && item.plan !== "once" && (
+                                    <p className="mt-1 text-xs font-medium text-primary">
+                                      Autoship: {item.plan}
+                                    </p>
+                                  )}
+                                </div>
+
+                                <div className="shrink-0 text-right">
+                                  <p className="text-sm font-bold text-gray-900">
+                                    £
+                                    {(
+                                      Number(item.price || 0) *
+                                      Number(item.qty || 0)
+                                    ).toFixed(2)}
+                                  </p>
+
+                                  <p className="mt-1 text-xs text-gray-400">
+                                    £{Number(item.price || 0).toFixed(2)} each
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Delivery address and total */}
+                          <div className="border-t border-gray-100 bg-gray-50 p-4 sm:p-5">
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <MapPin
+                                    size={16}
+                                    className="text-primary"
+                                  />
+
+                                  <p className="text-sm font-semibold text-gray-900">
+                                    Delivery Address
+                                  </p>
+                                </div>
+
+                                <div className="mt-2 text-xs leading-6 text-gray-500">
+                                  <p className="font-medium text-gray-700">
+                                    {order.shippingAddress?.fullName ||
+                                      order.shippingAddress?.name}
+                                  </p>
+
+                                  {order.shippingAddress?.street}
+
+                                  {order.shippingAddress?.apt
+                                    ? `, ${order.shippingAddress.apt}`
+                                    : ""}
+
+                                  <br />
+
+                                  {[
+                                    order.shippingAddress?.city,
+                                    order.shippingAddress?.state,
+                                    order.shippingAddress?.zipCode,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(", ")}
+
+                                  {order.shippingAddress?.phone && (
+                                    <p className="mt-1">
+                                      Phone: {order.shippingAddress.phone}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="sm:text-right">
+                                <p className="text-xs text-gray-500">
+                                  Order Total
+                                </p>
+
+                                <p className="mt-1 text-2xl font-bold text-primary">
+                                  £
+                                  {Number(
+                                    order.pricing?.total || 0
+                                  ).toFixed(2)}
+                                </p>
+
+                                <p className="mt-1 text-xs text-gray-400">
+                                  Including applicable charges
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Pricing breakdown */}
+                            <div className="mt-5 border-t border-gray-200 pt-4">
+                              <div className="ml-auto max-w-xs space-y-2 text-xs text-gray-500">
+                                <div className="flex justify-between gap-4">
+                                  <span>Subtotal</span>
+                                  <span>
+                                    £
+                                    {Number(
+                                      order.pricing?.subtotal || 0
+                                    ).toFixed(2)}
+                                  </span>
+                                </div>
+
+                                <div className="flex justify-between gap-4">
+                                  <span>Shipping</span>
+                                  <span>
+                                    £
+                                    {Number(
+                                      order.pricing?.shipping || 0
+                                    ).toFixed(2)}
+                                  </span>
+                                </div>
+
+                                {Number(order.pricing?.discount || 0) > 0 && (
+                                  <div className="flex justify-between gap-4 text-green-600">
+                                    <span>Discount</span>
+                                    <span>
+                                      -£
+                                      {Number(
+                                        order.pricing.discount
+                                      ).toFixed(2)}
+                                    </span>
+                                  </div>
+                                )}
+
+                                <div className="flex justify-between gap-4">
+                                  <span>Tax</span>
+                                  <span>
+                                    £
+                                    {Number(
+                                      order.pricing?.tax || 0
+                                    ).toFixed(2)}
+                                  </span>
+                                </div>
+
+                                <div className="flex justify-between gap-4 border-t border-gray-200 pt-2 text-sm font-bold text-gray-900">
+                                  <span>Total Paid</span>
+                                  <span className="text-primary">
+                                    £
+                                    {Number(
+                                      order.pricing?.total || 0
+                                    ).toFixed(2)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* PROFILE */}
               {activeTab === "profile" && (
                 <div className="rounded-2xl border border-gray-100 bg-secondary p-5 shadow-sm sm:p-8">
