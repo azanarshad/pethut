@@ -1,6 +1,13 @@
+
 "use client";
 
-import React, { useEffect, useMemo, useState, useRef } from "react";
+import React, {
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  useRef,
+} from "react";
 import Link from "next/link";
 import Notification from "@/components/Notification";
 import Navbar from "@/components/Navbar";
@@ -83,9 +90,7 @@ const PET_TYPE_OPTIONS = [
 ];
 
 const normalizePetType = (pet) => {
-  const value = String(pet ?? "")
-    .trim()
-    .toLowerCase();
+  const value = String(pet ?? "").trim().toLowerCase();
 
   if (["dog", "dogs", "canine"].includes(value)) return "Dog";
   if (["cat", "cats", "feline"].includes(value)) return "Cat";
@@ -107,7 +112,6 @@ const normalizePetType = (pet) => {
 
   if (["bird", "birds"].includes(value)) return "Bird";
   if (["fish", "fishes", "aquatic"].includes(value)) return "Fish";
-
   if (["reptile", "reptiles"].includes(value)) return "Reptile";
 
   if (
@@ -344,17 +348,25 @@ export default function Shop({
   const propsKey = `${variant}|${title}|${initialBrand}|${initialCategory}|${initialPet}|${initialSearch}|${initialDealsOnly}`;
 
   return (
-    <ShopContent
-      key={propsKey}
-      variant={variant}
-      title={title}
-      breadcrumb={breadcrumb}
-      initialBrand={initialBrand}
-      initialCategory={initialCategory}
-      initialPet={initialPet}
-      initialSearch={initialSearch}
-      initialDealsOnly={initialDealsOnly}
-    />
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center">
+          <p className="text-sm text-gray-500">Loading shop...</p>
+        </div>
+      }
+    >
+      <ShopContent
+        key={propsKey}
+        variant={variant}
+        title={title}
+        breadcrumb={breadcrumb}
+        initialBrand={initialBrand}
+        initialCategory={initialCategory}
+        initialPet={initialPet}
+        initialSearch={initialSearch}
+        initialDealsOnly={initialDealsOnly}
+      />
+    </Suspense>
   );
 }
 
@@ -381,11 +393,41 @@ function ShopContent({
 
   const searchParams = useSearchParams();
 
+  const [selectedBrands, setSelectedBrands] = useState(
+    initialBrand ? [initialBrand] : [],
+  );
+
+  const [selectedCategories, setSelectedCategories] = useState(
+    initialCategory ? [initialCategory] : [],
+  );
+
+  const [selectedPets, setSelectedPets] = useState(
+    initialPet ? [normalizePetType(initialPet)] : [],
+  );
+
+  const [selectedLifestages, setSelectedLifestages] = useState([]);
+  const [selectedFlavours, setSelectedFlavours] = useState([]);
+  const [selectedDietary, setSelectedDietary] = useState([]);
+  const [selectedSizes, setSelectedSizes] = useState([]);
+  const [selectedPrices, setSelectedPrices] = useState([]);
+  const [selectedRatings, setSelectedRatings] = useState([]);
+
+  const [dealsOnly, setDealsOnly] = useState(Boolean(initialDealsOnly));
+  const [searchTerm, setSearchTerm] = useState(initialSearch || "");
+  const [sortBy, setSortBy] = useState("featured");
+  const [isSortOpen, setIsSortOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [showAllBrands, setShowAllBrands] = useState(false);
+  const [showAllSizes, setShowAllSizes] = useState(false);
+
+  // URL search query synchronization.
   useEffect(() => {
     const query = searchParams.get("q") || "";
     setSearchTerm(query);
+    setCurrentPage(1);
   }, [searchParams]);
 
+  // Fetch products.
   useEffect(() => {
     const controller = new AbortController();
 
@@ -440,33 +482,6 @@ function ShopContent({
       behavior: "smooth",
     });
   };
-
-  const [selectedBrands, setSelectedBrands] = useState(
-    initialBrand ? [initialBrand] : [],
-  );
-
-  const [selectedCategories, setSelectedCategories] = useState(
-    initialCategory ? [initialCategory] : [],
-  );
-
-  const [selectedPets, setSelectedPets] = useState(
-    initialPet ? [normalizePetType(initialPet)] : [],
-  );
-
-  const [selectedLifestages, setSelectedLifestages] = useState([]);
-  const [selectedFlavours, setSelectedFlavours] = useState([]);
-  const [selectedDietary, setSelectedDietary] = useState([]);
-  const [selectedSizes, setSelectedSizes] = useState([]);
-  const [selectedPrices, setSelectedPrices] = useState([]);
-  const [selectedRatings, setSelectedRatings] = useState([]);
-
-  const [dealsOnly, setDealsOnly] = useState(Boolean(initialDealsOnly));
-  const [searchTerm, setSearchTerm] = useState(initialSearch || "");
-  const [sortBy, setSortBy] = useState("featured");
-  const [isSortOpen, setIsSortOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [showAllBrands, setShowAllBrands] = useState(false);
-  const [showAllSizes, setShowAllSizes] = useState(false);
 
   const handleAddToCart = (product) => {
     setSelectedProduct(product);
@@ -528,8 +543,6 @@ function ShopContent({
     [normalizedProducts],
   );
 
-  // Selected pet category determines which three products appear above.
-  // If no pet filter is selected, use the initial pet or the pet in the page title.
   const activePet = useMemo(() => {
     if (selectedPets.length > 0) {
       return normalizePetType(selectedPets[0]);
@@ -553,7 +566,6 @@ function ShopContent({
     return "";
   }, [selectedPets, initialPet, title]);
 
-  // Exactly three products are selected from the active pet category.
   const featuredProducts = useMemo(() => {
     if (!activePet) return [];
 
@@ -652,7 +664,6 @@ function ShopContent({
       result.sort((a, b) => b.rating - a.rating);
     }
 
-    // Remove the three featured products from the main product listing.
     result = result.filter(
       (product) => !featuredProductIds.has(String(product.id)),
     );
@@ -724,7 +735,6 @@ function ShopContent({
 
   const filterSidebarContent = (
     <div className="space-y-2 text-xs">
-      {/* Quick Category Links */}
       <div className="pb-2">
         <p className="mb-2 text-xs font-bold text-gray-900">Categories</p>
 
@@ -740,7 +750,6 @@ function ShopContent({
                     setSelectedCategories((prev) =>
                       prev.includes(catLabel) ? [] : [catLabel],
                     );
-
                     setCurrentPage(1);
                   }}
                   className={`text-left transition cursor-pointer ${
@@ -757,7 +766,6 @@ function ShopContent({
         </ul>
       </div>
 
-      {/* Brands */}
       <SidebarFilterSection title="Brands">
         {visibleBrands.map((bName) => {
           const checked = selectedBrands.includes(bName);
@@ -773,7 +781,6 @@ function ShopContent({
               className="flex w-full items-center gap-2 text-left text-gray-600 hover:text-gray-900 cursor-pointer"
             >
               <CheckboxTick checked={checked} />
-
               <span className={checked ? "font-medium text-gray-900" : ""}>
                 {bName}
               </span>
@@ -792,7 +799,6 @@ function ShopContent({
         )}
       </SidebarFilterSection>
 
-      {/* Pet Type */}
       <SidebarFilterSection title="Pet Type">
         {PET_TYPE_OPTIONS.map((petOpt) => {
           const checked = selectedPets.includes(petOpt);
@@ -808,7 +814,6 @@ function ShopContent({
               className="flex w-full items-center gap-2 text-left text-gray-600 hover:text-gray-900 cursor-pointer"
             >
               <CheckboxTick checked={checked} />
-
               <span className={checked ? "font-medium text-gray-900" : ""}>
                 {petOpt}
               </span>
@@ -817,7 +822,6 @@ function ShopContent({
         })}
       </SidebarFilterSection>
 
-      {/* Lifestage */}
       <SidebarFilterSection title="Lifestage">
         {LIFESTAGE_OPTIONS.map((stage) => {
           const checked = selectedLifestages.includes(stage);
@@ -833,7 +837,6 @@ function ShopContent({
               className="flex w-full items-center gap-2 text-left text-gray-600 hover:text-gray-900 cursor-pointer"
             >
               <CheckboxTick checked={checked} />
-
               <span className={checked ? "font-medium text-gray-900" : ""}>
                 {stage}
               </span>
@@ -842,7 +845,6 @@ function ShopContent({
         })}
       </SidebarFilterSection>
 
-      {/* Flavour */}
       <SidebarFilterSection title="Flavour" defaultOpen={false}>
         {allFlavourNames.map((flav) => {
           const checked = selectedFlavours.includes(flav);
@@ -864,7 +866,6 @@ function ShopContent({
         })}
       </SidebarFilterSection>
 
-      {/* Dietary */}
       <SidebarFilterSection title="Dietary" defaultOpen={false}>
         {DIETARY_OPTIONS.map((diet) => {
           const checked = selectedDietary.includes(diet);
@@ -886,7 +887,6 @@ function ShopContent({
         })}
       </SidebarFilterSection>
 
-      {/* Size */}
       <SidebarFilterSection title="Size" defaultOpen={false}>
         {visibleSizes.map((sz) => {
           const checked = selectedSizes.includes(sz);
@@ -918,7 +918,6 @@ function ShopContent({
         )}
       </SidebarFilterSection>
 
-      {/* Price */}
       <SidebarFilterSection title="Price">
         {PRICE_OPTIONS.map((opt) => {
           const checked = selectedPrices.includes(opt.value);
@@ -934,7 +933,6 @@ function ShopContent({
               className="flex w-full items-center gap-2 text-left text-gray-600 hover:text-gray-900 cursor-pointer"
             >
               <CheckboxTick checked={checked} />
-
               <span className={checked ? "font-medium text-gray-900" : ""}>
                 {opt.label}
               </span>
@@ -943,7 +941,6 @@ function ShopContent({
         })}
       </SidebarFilterSection>
 
-      {/* Customer Rating */}
       <SidebarFilterSection title="Customer Rating">
         {RATING_OPTIONS.map((stars) => {
           const checked = selectedRatings.includes(stars);
@@ -983,12 +980,10 @@ function ShopContent({
       <Navbar />
       <Choose />
 
-      {/* Dynamic Shop Multibanner */}
       <div className="w-full px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24">
         <Multibanner title={title} subtitle={breadcrumb} />
       </div>
 
-      {/* Top Strip */}
       {variant === "category" ? (
         <section className="w-full px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 my-4">
           <div className="flex items-center gap-4 sm:gap-6 overflow-x-auto pb-2 scrollbar-hide">
@@ -1003,7 +998,6 @@ function ShopContent({
                     setSelectedPets((prev) =>
                       prev.includes(item.name) ? [] : [item.name],
                     );
-
                     setCurrentPage(1);
                   }}
                   className="group flex shrink-0 flex-col items-center gap-2 cursor-pointer"
@@ -1036,7 +1030,6 @@ function ShopContent({
         </section>
       ) : (
         <>
-          {/* Category Strip */}
           <section className="w-full px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 my-3 sm:my-4">
             <div className="relative">
               <div
@@ -1083,7 +1076,6 @@ function ShopContent({
             </div>
           </section>
 
-          {/* Popular Brands Strip */}
           <section className="w-full px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 my-3 sm:my-4">
             <div className="relative">
               <div
@@ -1118,9 +1110,7 @@ function ShopContent({
         </>
       )}
 
-      {/* Main Shop Layout */}
       <section className="w-full flex-1 px-4 sm:px-6 md:px-12 lg:px-20 xl:px-24 py-4 sm:py-6">
-        {/* Mobile Filter Trigger */}
         <div className="mb-4 flex items-center justify-between gap-3 lg:hidden">
           <button
             type="button"
@@ -1143,7 +1133,6 @@ function ShopContent({
           </span>
         </div>
 
-        {/* Mobile Collapsible Sidebar */}
         {mobileFiltersOpen && (
           <div className="mb-6 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm lg:hidden">
             {filterSidebarContent}
@@ -1151,14 +1140,11 @@ function ShopContent({
         )}
 
         <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-8">
-          {/* Desktop Left Sidebar */}
           <aside className="hidden lg:block w-[235px] xl:w-[250px] shrink-0 rounded-2xl border border-gray-100 bg-white p-4">
             {filterSidebarContent}
           </aside>
 
-          {/* Right Main Content */}
           <div className="w-full min-w-0 flex-1">
-            {/* Recommended / Featured Products Strip */}
             <div className="mb-6 rounded-2xl bg-fifth p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm sm:text-base font-bold text-fourth">
@@ -1211,7 +1197,6 @@ function ShopContent({
               )}
             </div>
 
-            {/* Results & Sort Bar */}
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs sm:text-sm font-medium text-third">
@@ -1247,7 +1232,6 @@ function ShopContent({
                 )}
               </div>
 
-              {/* Sort Dropdown */}
               <div className="relative">
                 <button
                   type="button"
@@ -1284,7 +1268,6 @@ function ShopContent({
               </div>
             </div>
 
-            {/* Product Grid */}
             {isLoadingProducts ? (
               <div className="rounded-2xl border border-gray-100 py-14 px-4 text-center">
                 <p className="text-sm sm:text-base font-medium text-gray-700">
@@ -1331,7 +1314,6 @@ function ShopContent({
               </div>
             )}
 
-            {/* Pagination */}
             {filteredProducts.length > ITEMS_PER_PAGE && (
               <div className="mt-8 flex items-center justify-end gap-1.5 text-xs sm:text-sm">
                 <button
