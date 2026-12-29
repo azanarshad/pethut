@@ -41,6 +41,8 @@ function Brands() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [showDrawer, setShowDrawer] = useState(false);
 
+  const scrollRef = useRef(null);
+
   // Fetch products from MongoDB
   useEffect(() => {
     const controller = new AbortController();
@@ -87,30 +89,48 @@ function Brands() {
     );
   });
 
+  // Add to Cart
   const handleAddToCart = (product) => {
     setSelectedProduct(product);
     setShowDrawer(true);
   };
 
-  const scrollRef = useRef(null);
-
+  // Scroll Products
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
 
-    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 10;
+    const nextItem = el.querySelector(".product-slide");
+    if (!nextItem) return;
 
-    if (atEnd) {
-      el.scrollTo({ left: 0, behavior: "smooth" });
-    } else {
-      el.scrollBy({ left: 460, behavior: "smooth" });
+    const items = el.querySelectorAll(".product-slide");
+
+    const currentIndex = Array.from(items).findIndex(
+      (item) => item.offsetLeft >= el.scrollLeft + el.offsetLeft - 5
+    );
+
+    const nextIndex = currentIndex + 1;
+
+    if (nextIndex >= items.length) {
+      el.scrollTo({
+        left: 0,
+        behavior: "smooth",
+      });
+      return;
     }
+
+    el.scrollTo({
+      left: items[nextIndex].offsetLeft - items[0].offsetLeft,
+      behavior: "smooth",
+    });
   };
 
   return (
     <div>
+      {/* Brands Section */}
       <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:py-12 lg:px-8">
-        {/* Heading + description */}
+
+        {/* Heading + Description */}
         <div className="flex flex-col items-center text-center">
           <img
             className="h-8 w-auto sm:h-10 md:h-12"
@@ -124,7 +144,7 @@ function Brands() {
           </p>
         </div>
 
-        {/* Brand logos */}
+        {/* Brand Logos */}
         <div className="mx-auto mt-8 grid max-w-5xl grid-cols-2 items-center justify-items-center gap-x-8 gap-y-8 sm:grid-cols-4 sm:gap-x-10 md:mt-10 md:gap-x-14 md:gap-y-10 lg:gap-x-16">
           {FEATURED_BRAND_LOGOS.map((item) => (
             <Link
@@ -142,14 +162,36 @@ function Brands() {
         </div>
       </section>
 
-      {/* Products section */}
+      {/* Products Section */}
       <div className="my-6 w-full px-4 sm:px-6 md:my-8 md:px-12 lg:px-20 xl:px-24">
         <div className="relative w-full overflow-hidden rounded-2xl bg-primary">
+
+          {/* Products Slider */}
           <div
             ref={scrollRef}
-            className="flex items-stretch gap-3 overflow-x-auto scroll-smooth px-3 py-3 sm:px-4 sm:py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="
+              flex items-stretch
+              flex-nowrap
+              gap-3
+              overflow-x-auto
+              scroll-smooth
+              snap-x snap-mandatory
+              px-3 py-3 sm:px-4 sm:py-4
+              [scrollbar-width:none]
+              [&::-webkit-scrollbar]:hidden
+            "
           >
-            <div className="shrink-0">
+
+            {/* Yellow Cart */}
+            <div
+              className="
+                product-slide
+                w-full min-w-full shrink-0
+                snap-center
+                md:w-auto md:min-w-0
+                md:shrink-0
+              "
+            >
               <YellowCart
                 title="Buy PetHut"
                 logo={White}
@@ -163,15 +205,22 @@ unnecessary clutter.`}
               />
             </div>
 
+            {/* Loading */}
             {loading ? (
-              <div className="flex w-[220px] shrink-0 items-center justify-center text-sm">
+              <div className="product-slide flex w-full min-w-full shrink-0 items-center justify-center text-sm text-white snap-center md:w-[220px] md:min-w-0">
                 Loading products...
               </div>
             ) : (
               foodProducts.map((product) => (
                 <div
                   key={product._id}
-                  className="w-[220px] shrink-0"
+                  className="
+                    product-slide
+                    w-full min-w-full shrink-0
+                    snap-center
+                    md:w-[220px] md:min-w-0
+                    md:shrink-0
+                  "
                 >
                   <Cart
                     id={product._id}
@@ -187,9 +236,10 @@ unnecessary clutter.`}
                 </div>
               ))
             )}
+
           </div>
 
-          {/* Arrow button */}
+          {/* Arrow Button */}
           <button
             type="button"
             onClick={handleScroll}
@@ -202,12 +252,14 @@ unnecessary clutter.`}
               className="h-full w-full object-contain"
             />
           </button>
+
         </div>
       </div>
 
       {/* Pet Moms Banner */}
       <div className="my-6 w-full px-4 sm:px-6 md:my-8 md:px-12 lg:px-20 xl:px-24">
         <div className="relative flex h-[110px] w-full items-stretch justify-center overflow-hidden rounded-2xl bg-fifth sm:h-[130px] md:h-[150px] lg:h-[180px]">
+
           <img
             src={RightPink.src}
             alt=""
@@ -221,6 +273,7 @@ unnecessary clutter.`}
           />
 
           <div className="relative z-10 flex h-full items-stretch gap-3 sm:gap-6 md:gap-10 lg:gap-14">
+
             <div className="h-full shrink-0">
               <img
                 src={PetMoms.src}
@@ -247,6 +300,7 @@ unnecessary clutter.`}
                 <BoldButton text="Shop now" />
               </Link>
             </div>
+
           </div>
         </div>
       </div>

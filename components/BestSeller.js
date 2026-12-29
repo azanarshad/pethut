@@ -88,13 +88,19 @@ export default function BestSeller() {
       </div>
 
       {/* Products Background Box */}
-      <div className="w-full px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24 my-6 md:my-8">
+      <div className="w-full px-4 sm:px-10 md:px-12 lg:px-20 xl:px-24 my-6 md:my-8">
         <div className="bg-primary rounded-md p-4">
 
           {/* Products */}
           <div
             ref={productsRef}
-            className="flex flex-nowrap items-stretch gap-4 overflow-x-auto scrollbar-hide"
+            className="
+              flex flex-nowrap items-stretch
+              gap-4
+              overflow-x-auto
+              scrollbar-hide
+              snap-x snap-mandatory
+            "
           >
             {loading ? (
               <p className="py-8 text-center text-white w-full">
@@ -102,7 +108,18 @@ export default function BestSeller() {
               </p>
             ) : bestSellerProducts.length > 0 ? (
               bestSellerProducts.map((product) => (
-                <div key={product.id} className="w-[220px] shrink-0">
+                <div
+                  key={product.id}
+                  className="
+                    w-full
+                    min-w-full
+                    shrink-0
+                    snap-center
+                    md:w-[220px]
+                    md:min-w-0
+                    md:shrink-0
+                  "
+                >
                   <Cart
                     id={product.id}
                     name={product.name}
