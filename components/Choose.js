@@ -87,10 +87,12 @@ export default function Choose({ insideMobileMenu = false }) {
     },
   ];
 
-  // Original outside-click functionality
   useEffect(() => {
     const handleOutsideClick = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target)
+      ) {
         setActiveDropdown(null);
       }
     };
@@ -106,13 +108,104 @@ export default function Choose({ insideMobileMenu = false }) {
     setActiveDropdown((prev) => (prev === key ? null : key));
   };
 
+  // Render dropdown content
+  const renderDropdown = (key) => {
+    switch (key) {
+      case "dog":
+        return (
+          <DogDropdown onClose={() => setActiveDropdown(null)} />
+        );
+
+      case "cat":
+        return (
+          <PetDropdown
+            pet="Cat"
+            onClose={() => setActiveDropdown(null)}
+          />
+        );
+
+      case "small-pet":
+        return (
+          <PetDropdown
+            pet="Small Pet"
+            onClose={() => setActiveDropdown(null)}
+          />
+        );
+
+      case "bird":
+        return (
+          <PetDropdown
+            pet="Bird"
+            onClose={() => setActiveDropdown(null)}
+          />
+        );
+
+      case "brands":
+        return (
+          <div className="w-full rounded-xl border border-gray-100 bg-white p-4 shadow-lg sm:p-6">
+            <h2 className="mb-5 text-lg font-semibold text-third">
+              Explore Our Brands
+            </h2>
+
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {individualBrands.map((brand) => (
+                <Link
+                  key={brand.slug}
+                  href={brand.href}
+                  onClick={() => setActiveDropdown(null)}
+                  className="flex flex-col items-center justify-center gap-3 rounded-xl border border-gray-100 p-4 transition hover:border-primary hover:bg-secondary"
+                >
+                  <div className="flex h-16 w-full items-center justify-center">
+                    <img
+                      src={brand.image.src}
+                      alt={brand.name}
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+
+                  <span className="text-center text-sm font-medium text-third">
+                    {brand.name}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        );
+
+      case "promo":
+        return (
+          <PromocodeDropdown
+            onClose={() => setActiveDropdown(null)}
+          />
+        );
+
+      case "journal":
+        return (
+          <HutjournalDropDown
+            onClose={() => setActiveDropdown(null)}
+          />
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  // Mobile: show only the selected menu item when dropdown is open.
+  const visibleMenuItems =
+    insideMobileMenu && activeDropdown
+      ? menuItems.filter(
+          (item) => item.dropdownKey === activeDropdown
+        )
+      : menuItems;
+
   return (
     <div
       ref={containerRef}
       className={
         insideMobileMenu
           ? "relative w-full"
-          : "hidden lg:block relative w-full px-10 sm:px-10 md:px-12 lg:px-20 xl:px-24"
+          : "relative hidden w-full px-10 sm:px-10 md:px-12 lg:block lg:px-20 xl:px-24"
       }
     >
       <nav>
@@ -120,10 +213,10 @@ export default function Choose({ insideMobileMenu = false }) {
           className={
             insideMobileMenu
               ? "flex flex-col items-stretch gap-1 text-third"
-              : "grid grid-cols-2 sm:grid-cols-4 lg:flex lg:items-center lg:justify-between gap-3 lg:gap-6 text-third"
+              : "grid grid-cols-2 gap-3 text-third sm:grid-cols-4 lg:flex lg:items-center lg:justify-between lg:gap-6"
           }
         >
-          {menuItems.map((item) => {
+          {visibleMenuItems.map((item) => {
             if (item.dropdownKey) {
               const isOpen = activeDropdown === item.dropdownKey;
 
@@ -133,13 +226,13 @@ export default function Choose({ insideMobileMenu = false }) {
                     type="button"
                     onClick={() => toggleDropdown(item.dropdownKey)}
                     aria-expanded={isOpen}
-                    className={`w-full flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-3 sm:px-2 lg:px-3 lg:py-2 hover:bg-secondary transition cursor-pointer ${
+                    className={`flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-3 transition hover:bg-secondary sm:px-2 lg:px-3 lg:py-2 ${
                       insideMobileMenu
                         ? "justify-between text-left"
                         : "justify-center"
                     }`}
                   >
-                    <span className="text-sm sm:text-base font-medium">
+                    <span className="text-sm font-medium sm:text-base">
                       {item.name}
                     </span>
 
@@ -147,12 +240,19 @@ export default function Choose({ insideMobileMenu = false }) {
                       <img
                         src={DropDown.src}
                         alt="Dropdown icon"
-                        className={`w-3.5 h-3.5 object-contain transition-transform duration-200 ${
+                        className={`h-3.5 w-3.5 object-contain transition-transform duration-200 ${
                           isOpen ? "rotate-180" : ""
                         }`}
                       />
                     )}
                   </button>
+
+                  {/* Mobile dropdown opens directly below selected item */}
+                  {insideMobileMenu && isOpen && (
+                    <div className="relative z-50 mt-2 w-full">
+                      {renderDropdown(item.dropdownKey)}
+                    </div>
+                  )}
                 </div>
               );
             }
@@ -161,13 +261,13 @@ export default function Choose({ insideMobileMenu = false }) {
               <div key={item.name}>
                 <Link
                   href={item.href}
-                  className={`w-full flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-3 sm:px-2 lg:px-3 lg:py-2 hover:bg-secondary transition cursor-pointer ${
+                  className={`flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-3 transition hover:bg-secondary sm:px-2 lg:px-3 lg:py-2 ${
                     insideMobileMenu
                       ? "justify-start text-left"
                       : "justify-center"
                   }`}
                 >
-                  <span className="text-sm sm:text-base font-medium">
+                  <span className="text-sm font-medium sm:text-base">
                     {item.name}
                   </span>
                 </Link>
@@ -177,95 +277,78 @@ export default function Choose({ insideMobileMenu = false }) {
         </div>
       </nav>
 
-      {/* Dog Dropdown */}
-      {activeDropdown === "dog" && (
-        <div className="mt-2 z-50 w-full">
-          <DogDropdown onClose={() => setActiveDropdown(null)} />
-        </div>
-      )}
+      {/* Desktop Dropdown Panels - Original Position and Behaviour */}
+      {!insideMobileMenu && (
+        <>
+          {activeDropdown === "dog" && (
+            <div className="z-50 mt-2 w-full">
+              {renderDropdown("dog")}
+            </div>
+          )}
 
-      {/* Cat Dropdown */}
-      {activeDropdown === "cat" && (
-        <div className="mt-2 z-50 w-full">
-          <PetDropdown
-            pet="Cat"
-            onClose={() => setActiveDropdown(null)}
-          />
-        </div>
-      )}
+          {activeDropdown === "cat" && (
+            <div className="z-50 mt-2 w-full">
+              {renderDropdown("cat")}
+            </div>
+          )}
 
-      {/* Small Pet Dropdown */}
-      {activeDropdown === "small-pet" && (
-        <div className="mt-2 z-50 w-full">
-          <PetDropdown
-            pet="Small Pet"
-            onClose={() => setActiveDropdown(null)}
-          />
-        </div>
-      )}
+          {activeDropdown === "small-pet" && (
+            <div className="z-50 mt-2 w-full">
+              {renderDropdown("small-pet")}
+            </div>
+          )}
 
-      {/* Bird Dropdown */}
-      {activeDropdown === "bird" && (
-        <div className="mt-2 z-50 w-full">
-          <PetDropdown
-            pet="Bird"
-            onClose={() => setActiveDropdown(null)}
-          />
-        </div>
-      )}
+          {activeDropdown === "bird" && (
+            <div className="z-50 mt-2 w-full">
+              {renderDropdown("bird")}
+            </div>
+          )}
 
-      {/* Original Brands Dropdown Panel */}
-      {activeDropdown === "brands" && (
-        <div
-          className={`${
-            insideMobileMenu
-              ? "relative left-0 top-0"
-              : "absolute left-0 top-full"
-          } mt-2 z-50 w-full rounded-xl bg-white border border-gray-100 shadow-lg p-5 sm:p-6`}
-        >
-          <div className="flex items-center justify-between mb-5">
-            <h2 className="text-lg font-semibold text-third">
-              Explore Our Brands
-            </h2>
-          </div>
+          {activeDropdown === "brands" && (
+            <div className="absolute left-0 top-full z-50 mt-2 w-full rounded-xl border border-gray-100 bg-white p-5 shadow-lg sm:p-6">
+              <div className="mb-5 flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-third">
+                  Explore Our Brands
+                </h2>
+              </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-            {individualBrands.map((brand) => (
-              <Link
-                key={brand.slug}
-                href={brand.href}
-                onClick={() => setActiveDropdown(null)}
-                className="flex flex-col items-center justify-center gap-3 rounded-xl border border-gray-100 p-4 hover:bg-secondary hover:border-primary transition"
-              >
-                <div className="w-full h-16 flex items-center justify-center">
-                  <img
-                    src={brand.image.src}
-                    alt={brand.name}
-                    className="max-w-full max-h-full object-contain"
-                  />
-                </div>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-5">
+                {individualBrands.map((brand) => (
+                  <Link
+                    key={brand.slug}
+                    href={brand.href}
+                    onClick={() => setActiveDropdown(null)}
+                    className="flex flex-col items-center justify-center gap-3 rounded-xl border border-gray-100 p-4 transition hover:border-primary hover:bg-secondary"
+                  >
+                    <div className="flex h-16 w-full items-center justify-center">
+                      <img
+                        src={brand.image.src}
+                        alt={brand.name}
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </div>
 
-                <span className="text-sm font-medium text-third text-center">
-                  {brand.name}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+                    <span className="text-center text-sm font-medium text-third">
+                      {brand.name}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
 
-      {/* Original Promo Codes Dropdown Panel */}
-      {activeDropdown === "promo" && (
-        <div className="mt-2 z-50 w-full">
-          <PromocodeDropdown onClose={() => setActiveDropdown(null)} />
-        </div>
-      )}
+          {activeDropdown === "promo" && (
+            <div className="z-50 mt-2 w-full">
+              {renderDropdown("promo")}
+            </div>
+          )}
 
-      {/* Original Hut Journals Dropdown Panel */}
-      {activeDropdown === "journal" && (
-        <div className="mt-2 z-50 w-full">
-          <HutjournalDropDown onClose={() => setActiveDropdown(null)} />
-        </div>
+          {activeDropdown === "journal" && (
+            <div className="z-50 mt-2 w-full">
+              {renderDropdown("journal")}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
