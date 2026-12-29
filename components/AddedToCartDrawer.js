@@ -52,7 +52,7 @@ const TagIcon = () => (
   </svg>
 );
 
-/* Recommendation row - horizontal slider unchanged */
+/* Recommendation Row */
 function Row({ title, items, onPickProduct, disabled }) {
   const ref = useRef(null);
   const [canLeft, setCanLeft] = useState(false);
@@ -178,6 +178,10 @@ export default function AddedToCartDrawer({
     useState(initialDealsMode);
 
   const [showAllDeals, setShowAllDeals] = useState(false);
+
+  // Recommendations show/hide state
+  const [showRecommendations, setShowRecommendations] = useState(false);
+
   const [featuredItem, setFeaturedItem] = useState(null);
 
   const [cartLoading, setCartLoading] = useState(true);
@@ -255,6 +259,7 @@ export default function AddedToCartDrawer({
         setFeaturedItem(featured);
         setHasAddedFromDrawer(initialDealsMode);
         setShowAllDeals(false);
+        setShowRecommendations(false);
 
         if (!mainProductAddedRef.current && id) {
           mainProductAddedRef.current = true;
@@ -417,7 +422,6 @@ export default function AddedToCartDrawer({
         }),
       });
 
-      // All added products are displayed in the same vertical cart list.
       syncCart(result.cart || []);
 
       setFeaturedItem({
@@ -549,7 +553,7 @@ export default function AddedToCartDrawer({
     !hasAddedFromDrawer &&
     (plan === "hutpass" || Boolean(featuredItem?.hutPass));
 
-  // Exclude products that are already in the cart from recommendations.
+  /* Exclude products already in cart */
   const pool = useMemo(() => {
     const cartIds = new Set(
       cartItems.map((item) =>
@@ -566,6 +570,31 @@ export default function AddedToCartDrawer({
   const secondRowItems = [...pool].reverse().slice(0, 15);
   const extraDealsItems = pool.slice(15, 30);
 
+  /* Show recommendations button */
+  const RecommendationsButton = () => (
+    <button
+      type="button"
+      onClick={() => setShowRecommendations(true)}
+      className="mt-5 w-full rounded-full border border-primary bg-white py-3 text-sm font-semibold text-primary transition hover:bg-primary/5"
+    >
+      Show More
+    </button>
+  );
+
+  /* Hide recommendations button */
+  const HideRecommendationsButton = () => (
+    <button
+      type="button"
+      onClick={() => {
+        setShowRecommendations(false);
+        setShowAllDeals(false);
+      }}
+      className="mt-4 w-full rounded-full border border-primary bg-white py-3 text-sm font-semibold text-primary transition hover:bg-primary/5"
+    >
+      Show Less
+    </button>
+  );
+
   return (
     <div
       className="fixed inset-0 z-[60] flex justify-end bg-black/50 backdrop-blur-[1px] transition-opacity"
@@ -578,7 +607,7 @@ export default function AddedToCartDrawer({
         onClick={(e) => e.stopPropagation()}
         className="flex h-full w-full max-w-[445px] flex-col overflow-hidden bg-white shadow-2xl"
       >
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* Header */}
           <div className="flex items-center justify-between pb-2">
             <div className="flex items-center gap-2.5">
@@ -842,89 +871,107 @@ export default function AddedToCartDrawer({
                 </Link>
               </div>
 
-              <Row
-                title="Pet lovers also shopped for"
-                items={firstRowItems}
-                onPickProduct={handlePickProduct}
-                disabled={addingProduct}
-              />
+              {/* Recommendations Toggle */}
+              {!showRecommendations ? (
+                <RecommendationsButton />
+              ) : (
+                <>
+                  <Row
+                    title="Pet lovers also shopped for"
+                    items={firstRowItems}
+                    onPickProduct={handlePickProduct}
+                    disabled={addingProduct}
+                  />
 
-              <Row
-                title="Pet lovers also bought"
-                items={secondRowItems}
-                onPickProduct={handlePickProduct}
-                disabled={addingProduct}
-              />
+                  <Row
+                    title="Pet lovers also bought"
+                    items={secondRowItems}
+                    onPickProduct={handlePickProduct}
+                    disabled={addingProduct}
+                  />
+
+                  <HideRecommendationsButton />
+                </>
+              )}
             </>
           ) : (
             /* Deals mode */
             <>
-              <Row
-                title="New customers only: Spend £40+ to get 15% off + free shipping with code WELCOME"
-                items={firstRowItems}
-                onPickProduct={handlePickProduct}
-                disabled={addingProduct}
-              />
+              {/* Recommendations Toggle */}
+              {!showRecommendations ? (
+                <RecommendationsButton />
+              ) : (
+                <>
+                  <Row
+                    title="New customers only: Spend £40+ to get 15% off + free shipping with code WELCOME"
+                    items={firstRowItems}
+                    onPickProduct={handlePickProduct}
+                    disabled={addingProduct}
+                  />
 
-              <Row
-                title="Spend £40 ON PetHut. Get £15% eGC with code PETHUT"
-                items={secondRowItems}
-                onPickProduct={handlePickProduct}
-                disabled={addingProduct}
-              />
+                  <Row
+                    title="Spend £40 ON PetHut. Get £15% eGC with code PETHUT"
+                    items={secondRowItems}
+                    onPickProduct={handlePickProduct}
+                    disabled={addingProduct}
+                  />
 
-              {showAllDeals && extraDealsItems.length > 0 && (
-                <Row
-                  title="More eligible deal items"
-                  items={extraDealsItems}
-                  onPickProduct={handlePickProduct}
-                  disabled={addingProduct}
-                />
+                  {showAllDeals && extraDealsItems.length > 0 && (
+                    <Row
+                      title="More eligible deal items"
+                      items={extraDealsItems}
+                      onPickProduct={handlePickProduct}
+                      disabled={addingProduct}
+                    />
+                  )}
+
+                  <div className="mt-4 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllDeals((v) => !v)}
+                      className="rounded-full bg-primary px-6 py-2 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      {showAllDeals ? "Show fewer deals" : "See all deals"}
+                    </button>
+                  </div>
+
+                  <div className="mt-5 border-t border-gray-100 pt-3.5 text-[10px] leading-relaxed text-gray-500">
+                    <p className="mb-1 text-xs font-semibold text-gray-700">
+                      Terms and Conditions
+                    </p>
+
+                    <p>
+                      New Customers Only: Spend £40+ to get 15% off + free
+                      shipping with code WELCOME. Offer valid on select
+                      PetHut appliances only. Must add £40.00 or more of
+                      eligible items to cart and enter code WELCOME to
+                      receive discount. Limit 1 use per order, limit 1
+                      each per customer. Discount applied at checkout
+                      with qualifying purchase. Customer must be logged
+                      into a PetHut account to view all applicable
+                      promotions. Brand exclusions apply. Subject to
+                      Chewy Terms and Conditions. Valid while supplies last.
+                    </p>
+
+                    <p className="mt-2">
+                      Spend £40 On PetHut. Get £15% eGC with code PETHUT.
+                      Receive $10 off select items in cart and enter code
+                      OMWY for eGC. Card to be added at checkout. Offer
+                      valid at checkout with qualifying purchase and logs
+                      mutually exclusive per Pet Hut account while your
+                      order ships. Customer must be logged into account to
+                      see applicable promotions. Gift Cards cannot be
+                      returned, refunded or redeemed for cash except as
+                      required by law. Promotion is not exclusive with
+                      existing Chewy promotions. Limit 1 eGC per order per
+                      customer. Valid through 12.31.26 at 11:59 PM ET,
+                      while supplies last. Subject to Terms.
+                    </p>
+                  </div>
+
+                  <HideRecommendationsButton />
+                </>
               )}
-
-              <div className="mt-4 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => setShowAllDeals((v) => !v)}
-                  className="rounded-full bg-primary px-6 py-2 text-xs font-semibold text-white hover:opacity-90"
-                >
-                  {showAllDeals ? "Show fewer deals" : "See all deals"}
-                </button>
-              </div>
-
-              <div className="mt-5 border-t border-gray-100 pt-3.5 text-[10px] leading-relaxed text-gray-500">
-                <p className="mb-1 text-xs font-semibold text-gray-700">
-                  Terms and Conditions
-                </p>
-
-                <p>
-                  New Customers Only: Spend £40+ to get 15% off + free
-                  shipping with code WELCOME. Offer valid on select
-                  PetHut appliances only. Must add £40.00 or more of
-                  eligible items to cart and enter code WELCOME to
-                  receive discount. Limit 1 use per order, limit 1
-                  each per customer. Discount applied at checkout
-                  with qualifying purchase. Customer must be logged
-                  into a PetHut account to view all applicable
-                  promotions. Brand exclusions apply. Subject to
-                  Chewy Terms and Conditions. Valid while supplies last.
-                </p>
-
-                <p className="mt-2">
-                  Spend £40 On PetHut. Get £15% eGC with code PETHUT.
-                  Receive $10 off select items in cart and enter code
-                  OMWY for eGC. Card to be added at checkout. Offer
-                  valid at checkout with qualifying purchase and logs
-                  mutually exclusive per Pet Hut account while your
-                  order ships. Customer must be logged into account to
-                  see applicable promotions. Gift Cards cannot be
-                  returned, refunded or redeemed for cash except as
-                  required by law. Promotion is not exclusive with
-                  existing Chewy promotions. Limit 1 eGC per order per
-                  customer. Valid through 12.31.26 at 11:59 PM ET,
-                  while supplies last. Subject to Terms.
-                </p>
-              </div>
             </>
           )}
         </div>
